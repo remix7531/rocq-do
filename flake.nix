@@ -31,17 +31,35 @@
           inherit (rocq.rocq-core) ocamlPackages;
           # nixpkgs selects a VsRocq language server only through Rocq 9.1 and marks the 9.2 build broken. Release 2.4.3 builds against Rocq 9.2.
           vsrocq = rocq.vsrocq-language-server.override { version = "2.4.3"; };
+          # Elan users get Lean from test/lean-toolchain, so the Nix closure must provide that same release.
+          leanToolchain = pkgs.lib.removeSuffix "\n" (builtins.readFile ./test/lean-toolchain);
+          lean =
+            assert pkgs.lib.assertMsg (leanToolchain == "leanprover/lean4:v${pkgs.lean4.version}")
+              "test/lean-toolchain names ${leanToolchain}, but nixpkgs provides Lean ${pkgs.lean4.version}";
+            pkgs.lean4;
+          buildTools = [ pkgs.dune_3 ocamlPackages.ocaml ocamlPackages.findlib rocq.rocq-core ];
+          package = pkgs.stdenv.mkDerivation {
+            pname = "rocq-do";
+            version = inputs.self.shortRev or "dev";
+            src = inputs.self;
+            nativeBuildInputs = buildTools;
+            propagatedBuildInputs = [ rocq.ExtLib ];
+            buildPhase = ''
+              export XDG_CACHE_HOME="$TMPDIR/cache"
+              dune build -j "$NIX_BUILD_CORES" @install @runtest-rocq
+            '';
+            installPhase = ''
+              dune install --prefix "$out"
+              mkdir -p "$out/lib/coq/${rocq.rocq-core.rocq-version}"
+              ln -s ../user-contrib "$out/lib/coq/${rocq.rocq-core.rocq-version}/user-contrib"
+            '';
+            doInstallCheck = true;
+            installCheckPhase = ''sh test/consumer/check.sh "$out/lib/coq/user-contrib"'';
+          };
         in {
+          packages.default = package;
           devShells.default = pkgs.mkShell {
-            packages = [
-              pkgs.dune_3
-              ocamlPackages.ocaml
-              ocamlPackages.findlib
-              rocq.rocq-core
-              rocq.ExtLib
-              pkgs.elan
-              vsrocq
-            ];
+            packages = buildTools ++ [ rocq.ExtLib lean vsrocq ];
           };
         };
     };

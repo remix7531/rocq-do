@@ -74,34 +74,43 @@ Definition poly1305 (key : Key) (msg : Bytes) : Bytes := Id.run do {
 
 </td></tr></table>
 
+## Installation
+
+In an opam switch with Rocq 9.2 and the Rocq released repository, install from a checkout with `opam install .`. Add `--with-test` to compile the Rocq fixtures. The default Nix package is available with `nix build`.
+
+Load the installed theory with `From Do Require Import Notation.`. Migrate existing `Require Import Do.` declarations to this import. A consumer can then use a top-level module named `Do` of its own. For a custom Dune installation prefix, add its `lib/coq/user-contrib` directory to `ROCQPATH`. With a path containing spaces, point Dune at a space-free symlink to that directory. Plain Rocq accepts the original path.
+
+Dune 3.23.1 consumers declare `(theories Do Stdlib Ltac2 ExtLib)`. With separate Nix store prefixes, `(theories Do)` alone leaves `ExtLib.Structures.Monad` off the compiler load path. Transitive installed theory discovery remains an outstanding packaging item. [Installed Dune consumer](test/consumer/dune.in)
+
 ## Using the notation in Rocq
 
-In Rocq, load the notation with `Require Import Do.` The executable Gallina definitions live under `Do.Semantics`. The grammar and elaboration live under `Do.Syntax`.
-
-The main Rocq dependency is [ExtLib](https://github.com/rocq-community/coq-ext-lib), packaged as `coq-ext-lib`. Monadic blocks use its `Monad` class to sequence actions and its `MonadExc` class to raise and catch exceptions.
-
-Dune consumers declare the `Do` theory and map the installed `user-contrib` directory to the empty logical prefix for both compilation and dependency discovery. [Installed Dune consumer](test/consumer/dune.in)
+Use `Id.run do` for a pure declaration. Use bare `do` for an action in the surrounding monad. At type `option (option nat)`, `Id.run do { return None; }` yields `None`, and `do { return None; }` yields `Some None`. ExtLib supplies `Monad` for sequencing and `MonadExc` for catching an error of a chosen type. A `finally` clause requires `ExceptionHandling.MonadFinally`. [Monadic return tests](test/parity/monad-returns), [Exception instances](theories/Semantics/ExceptionHandling.v)
 
 For indexed list writes, import `From Do Require Import ListUpdate.` in Rocq and use `open List (set)` in Lean. The shared statement is `xs := set xs i value;`. Indices start at zero. An out-of-bounds write returns the original list. [Indexed writes in both provers](test/parity/indexed-assignment/Algorithm.body)
 
-For recursion on tree height, the shared body can test `height = 0` and visit both children at `height - 1`. The Rocq declaration uses `Program Fixpoint` with measure `N.to_nat height`. A local `descend` notation supplies the decrease proof at the call site. Lean uses `termination_by height`. [Shared tree traversal](test/parity/tree-recursion/Algorithm.body), [Rocq declaration](test/parity/tree-recursion/Example.v.in), [Lean declaration](test/parity/tree-recursion/Example.lean.in)
+Finite range bounds and strides use Rocq `nat`, including inside a block computing on binary naturals under `N_scope`. Use an explicit conversion such as `N.to_nat` for a binary bound. Ranges exclude their upper bound. A stepped range requires a positive stride. Zipped iteration stops at the shorter collection. [Range fixtures](test/parity/stepped-range), [Effectful zip](test/parity/zip-order)
+
+For recursion on tree height, the shared body can test `height = 0` and visit both children at `height - 1`. Rocq uses a `Decidable` instance for the named condition, a `Program Fixpoint` with measure `N.to_nat height`, and a local `descend` notation carrying the decrease proof. Lean supplies its own `descend` macro, `termination_by height` and `decreasing_by all_goals omega`. [Shared traversal](test/parity/tree-recursion/Algorithm.body), [Rocq declaration](test/parity/tree-recursion/Example.v.in), [Lean declaration](test/parity/tree-recursion/Example.lean.in)
+
+The executable definitions live under `Do.Semantics`. For a loop whose body always falls through, `FiniteIteration.traverse_fold` gives an equation with `List.fold_left`. The sum fixture proves its specification and checks its kernel assumptions. Rocq extraction accepts the resulting Gallina definitions. [Sum proof](test/parity/sum/Example.v.in)
 
 ## Extending the notation in Rocq
 
 An expression such as `return (2 <+> 3 * 4)%offsets;` uses the ordinary Gallina term grammar. Declare `<+>` as a left associative infix at level 50 in `offsets_scope`. Multiplication binds more tightly, and the scope delimiter makes the operator available inside the parentheses.
 
-A statement such as `increment count;` goes in the custom entry `do_statement` at level 200. Parse the variable as an identifier and the rest of the block in `do_statements` at level 200. The example uses `BlockExecution.assign` with `localAddress` and `readOperand`, so incrementing a mutable local updates its current value and incrementing an immutable local fails. Both notation declarations are local to the example file. [Compiled extension examples](test/rocq/Extensions.v)
+For a new statement, also import `From Do.Syntax Require Import Blocks StatementOperands.`. Declare the notation in the custom entry `do_statement` at level 200. Parse the variable as an identifier and the continuation in `do_statements` at level 200. The example uses `localAddress` for the assignment target and `readOperand` for its current value. Its `increment count by (<- step);` variant passes the amount through `withOperand`, so a failed action propagates before assignment. [Compiled extension examples](test/rocq/Extensions.v)
 
 ## Limitations
 
-- Shared blocks require braces and semicolons.
+- Shared blocks require braces and semicolons. Keep a valued return and the start of its operand on one line. Lean parses a standalone `return` followed by a line break as a unit return.
+- After a pattern fallback, start the next statement on a fresh line aligned with the original binding. In `let (some _) := input | return done; tick;`, Lean treats `tick` as part of the fallback. Rocq treats it as the continuation.
 - Iteration must be finite. Open-ended ranges, `while` and `repeat` are unsupported.
 - Write the bind arrow as ASCII `<-`. The Lean arrow `←` is a lexer error in Rocq.
-- Compatibility covers programming syntax only. Expressions and helper names must make sense in both hosts. [Shared syntax coverage](test/parity/Coverage.md)
+- Expressions and helper names must make sense in both hosts. Lean metaprogramming, debugger statements and verification syntax are outside the shared subset. [Shared syntax coverage](test/parity/Coverage.md)
 
 ## Build and test
 
-The full suite checks the shared bodies in both Rocq and Lean. The opam package uses `@runtest-rocq` to check the Rocq side of the same fixtures in a switch without Lean.
+The Nix build closure includes Lean 4.35.0. The full suite runs both provers with that compiler. The opam package uses `@runtest-rocq` in a switch without Lean.
 
 ```sh
 nix develop -c dune build

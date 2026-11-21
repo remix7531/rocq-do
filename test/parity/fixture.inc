@@ -22,4 +22,4 @@
 (rule
  (alias runtest)
  (deps (alias runtest-rocq) ../../lean-toolchain)
- (action (run %{bin:lean} %{dep:Example.lean})))
+ (action (run sh %{dep:../check-lean.sh} %{bin:lean} %{dep:Example.lean})))

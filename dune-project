@@ -13,7 +13,7 @@
 (package
  (name rocq-do)
  (synopsis "Finite do notation for Rocq")
- (description "The supported Rocq do blocks are source-compatible with Lean 4. They provide mutable locals, finite loops and monadic control flow.")
+ (description "Share braced do blocks between Rocq 9.2 and Lean 4.35.0. The shared subset supports finite loops, mutable locals, monadic actions and exception handlers. Use Id.run do for pure functions.")
  (depends
   (rocq-core (and (>= 9.2.0) (< 9.3~)))
   (rocq-stdlib (>= 9.1.0))
