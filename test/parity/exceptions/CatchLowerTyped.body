@@ -1,0 +1,4 @@
+do {
+  try { abortLower 0; } catch _ignored : Flag => { emitStacked 12; };
+  return 7;
+}

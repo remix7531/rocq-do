@@ -52,3 +52,29 @@ Example nested_return_operand_fails : observe 33 =
 
 Fail Definition conditional_operand (b : bool) (f : option nat) : option nat :=
   do { return if b then (<- f) else 0; }.
+
+Definition recordZip (fetch : nat -> Logged nat) : Logged unit :=
+@RecordZip@
+.
+Definition observeZip failAt := runState (unEitherT (recordZip (fetchAt failAt))) [].
+Example ordered_zip : observeZip 0 = (inr tt, [1; 2; 104; 123]) := eq_refl.
+Example zip_left_failure : observeZip 1 = (inl 1, [1]) := eq_refl.
+Example zip_right_failure : observeZip 2 = (inl 2, [1; 2]) := eq_refl.
+
+Definition returnFromProtected (fetch : nat -> Logged nat) : Logged nat :=
+@ReturnFromProtected@
+.
+Definition observeProtectedReturn failAt := runState (unEitherT (returnFromProtected (fetchAt failAt))) [].
+Example return_action_precedes_cleanup : observeProtectedReturn 0 = (inr 2, [1; 102]) := eq_refl.
+Example return_action_failure_is_caught : observeProtectedReturn 1 = (inr 7, [1; 101; 102; 103]) := eq_refl.
+
+Definition recordMemberOrder : Logged unit :=
+@RecordMemberOrder@
+.
+Example member_order : runState (unEitherT recordMemberOrder) [] = (inr tt, [102; 103]) := eq_refl.
+
+Fail Definition cast_conditional_operand (b : bool) (f : option nat) : option nat :=
+  do { return ((if b then (<- f) else 0) : nat); }.
+
+Fail Definition action_in_function_body (f : option nat) : option nat :=
+  do { return ((fun _ : nat => (<- f)) 1); }.

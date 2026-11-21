@@ -1,0 +1,5 @@
+Id.run do {
+  let mut total := 0;
+  for i in [:stop:3] do { total := total + i; };
+  return total;
+}

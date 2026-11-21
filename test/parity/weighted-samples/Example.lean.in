@@ -9,4 +9,5 @@ def weightedSamples (values : List Nat) (stop : Nat) : Nat :=
 #guard weightedSamples [] 8 == 0
 #guard weightedSamples [2, 5] 10 == 24
 #guard weightedSamples [2, 5, 8] 3 == 17
+#guard weightedSamples [2, 5, 8] 4 == 32
 #guard weightedSamples [2, 5] 0 == 7

@@ -31,6 +31,57 @@ Example twice_falls_through : observe false false = (31, [1;7;1;7;9;21;8]) := eq
 Example twice_returns : observe true false = (1, [1;7;1]) := eq_refl.
 Example callback_returns : observe false true = (21, [1;7;1;7;9;21]) := eq_refl.
 
+Section TerminalForward.
+  Context {M : Type -> Type} {operations : Monad M}.
+  Variable twice : forall {A : Type}, M A -> M A.
+  Variable emit : nat -> M unit.
+
+  Definition terminalForwarded : M nat :=
+@TerminalForwarded@
+.
+End TerminalForward.
+
+Example terminal_forwarded :
+  runState (terminalForwarded (@replay) emitTrace) [] = (7, [5; 7; 5]) := eq_refl.
+
+Section TerminalForwardInLoop.
+Context {M : Type -> Type} {operations : Monad M}.
+Variable twice : forall {A : Type}, M A -> M A.
+Variable emit : nat -> M unit.
+Variable stop : nat -> bool.
+Definition terminalForwardedLoop : M nat :=
+@TerminalForwardedLoop@
+.
+End TerminalForwardInLoop.
+
+Example terminal_forwarded_break :
+  runState (terminalForwardedLoop (@replay) emitTrace (Nat.eqb 1)) [] = (7, [10; 7; 10; 11; 7; 11]) := eq_refl.
+
+Section NestedForwarding.
+Context {M : Type -> Type} {operations : Monad M}.
+Variable twice : forall {A : Type}, M A -> M A.
+Variable emit : nat -> M unit.
+Definition nestedForwarding : M nat :=
+@NestedForwarding@
+.
+End NestedForwarding.
+
+Example nested_forwarding :
+  runState (nestedForwarding (@replay) emitTrace) [] = (3, [3; 7; 3; 13; 7; 3; 7; 3; 13]) := eq_refl.
+
+Section MultipleForwardedLocals.
+Context {M : Type -> Type} {operations : Monad M}.
+Variable twice : forall {A : Type}, M A -> M A.
+Variable emit : nat -> M unit.
+
+Definition multipleForwardedLocals : M (nat * nat) :=
+@MultipleForwardedLocals@
+.
+End MultipleForwardedLocals.
+
+Example both_callback_locals :
+  runState (multipleForwardedLocals (@replay) emitTrace) [] = ((3, 6), [9; 7; 9]) := eq_refl.
+
 Fail Definition two_forwarded_arguments (combine : forall {A}, Trace A -> Trace A -> Trace A) : Trace nat :=
   do { combine (do<- { return 1; }) (do<- { return 2; }); }.
 

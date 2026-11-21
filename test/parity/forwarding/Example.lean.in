@@ -23,3 +23,23 @@ def forwarded {m : Type -> Type} [Monad m]
 #guard Id.run ((forwarded (m := Trace) replay replayWith emit false false).run []) == (31, [1, 7, 1, 7, 9, 21, 8])
 #guard Id.run ((forwarded (m := Trace) replay replayWith emit true false).run []) == (1, [1, 7, 1])
 #guard Id.run ((forwarded (m := Trace) replay replayWith emit false true).run []) == (21, [1, 7, 1, 7, 9, 21])
+
+private def terminalForwarded {m : Type -> Type} [Monad m]
+    (twice : {A : Type} -> m A -> m A) (emit : Nat -> m Unit) : m Nat :=
+@TerminalForwarded@
+#guard Id.run ((terminalForwarded (m := Trace) replay emit).run []) == (7, [5, 7, 5])
+
+private def terminalForwardedLoop {m : Type -> Type} [Monad m]
+    (twice : {A : Type} -> m A -> m A) (emit : Nat -> m Unit) (stop : Nat -> Bool) : m Nat :=
+@TerminalForwardedLoop@
+#guard Id.run ((terminalForwardedLoop (m := Trace) replay emit (fun i => i == 1)).run []) == (7, [10, 7, 10, 11, 7, 11])
+
+private def nestedForwarding {m : Type -> Type} [Monad m]
+    (twice : {A : Type} -> m A -> m A) (emit : Nat -> m Unit) : m Nat :=
+@NestedForwarding@
+#guard Id.run ((nestedForwarding (m := Trace) replay emit).run []) == (3, [3, 7, 3, 13, 7, 3, 7, 3, 13])
+
+private def multipleForwardedLocals {m : Type -> Type} [Monad m]
+    (twice : {A : Type} -> m A -> m A) (emit : Nat -> m Unit) : m (Prod Nat Nat) :=
+@MultipleForwardedLocals@
+#guard Id.run ((multipleForwardedLocals (m := Trace) replay emit).run []) == ((3, 6), [9, 7, 9])

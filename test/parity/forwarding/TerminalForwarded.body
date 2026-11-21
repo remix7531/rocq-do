@@ -1,0 +1,3 @@
+do {
+  twice (do<- { emit 5; return 7; });
+}

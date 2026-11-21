@@ -1,0 +1,6 @@
+do {
+  for present : i in (pairList 1 2) do {
+    record (i + checkedItem i present);
+  };
+  return;
+}

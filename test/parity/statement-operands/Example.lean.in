@@ -27,3 +27,20 @@ def observe (failAt : Nat) := Id.run (((run (fetchAt failAt)).run).run [])
 #guard observe 30 == (.error 30, [1, 2, 3, 4, 9, 110, 5, 101, 6, 116, 1, 7, 111, 111, 30])
 #guard observe 32 == (.error 32, [1, 2, 3, 4, 9, 110, 5, 101, 6, 116, 1, 7, 111, 111, 30, 31, 32])
 #guard observe 33 == (.error 33, [1, 2, 3, 4, 9, 110, 5, 101, 6, 116, 1, 7, 111, 111, 30, 31, 32, 33])
+
+private def recordZip (fetch : Nat -> Logged Nat) : Logged Unit :=
+@RecordZip@
+private def observeZip (failAt : Nat) := Id.run (((recordZip (fetchAt failAt)).run).run [])
+#guard observeZip 0 == (.ok (), [1, 2, 104, 123])
+#guard observeZip 1 == (.error 1, [1])
+#guard observeZip 2 == (.error 2, [1, 2])
+
+private def returnFromProtected (fetch : Nat -> Logged Nat) : Logged Nat :=
+@ReturnFromProtected@
+private def observeProtectedReturn (failAt : Nat) := Id.run (((returnFromProtected (fetchAt failAt)).run).run [])
+#guard observeProtectedReturn 0 == (.ok 2, [1, 102])
+#guard observeProtectedReturn 1 == (.ok 7, [1, 101, 102, 103])
+
+private def recordMemberOrder : Logged Unit :=
+@RecordMemberOrder@
+#guard Id.run ((recordMemberOrder.run).run []) == (.ok (), [102, 103])

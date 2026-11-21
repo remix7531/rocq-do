@@ -1,0 +1,9 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def steppedRange (stop : Nat) : Nat :=
+@BODY@
+
+#guard steppedRange 0 == 0
+#guard steppedRange 6 == 3
+#guard steppedRange 7 == 9

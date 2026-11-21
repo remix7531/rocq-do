@@ -1,0 +1,12 @@
+do {
+  let mut count := 0;
+  twice (do<- {
+    count := count + 1;
+    twice (do<- {
+      count := count + 2;
+      emit count;
+    });
+    emit (10 + count);
+  });
+  return count;
+}

@@ -13,3 +13,13 @@ def score (arg cells : Count) (input : Option Count) : Count :=
 #guard score 5 7 (some 1) == 27
 #guard score 5 7 (some 4) == 46
 #guard score 5 7 (some 5) == 91
+
+private abbrev Flag := Bool
+private def isZero (n : Count) : Flag := n == 0
+private def heterogeneousCapture : Prod Nat Bool :=
+@HeterogeneousCapture@
+#guard heterogeneousCapture == (5, true)
+
+private def overlappingRecursive : Nat :=
+@OverlappingRecursive@
+#guard overlappingRecursive == 5

@@ -1,0 +1,7 @@
+Id.run do {
+  let rec weight : Count -> Count
+    | zero => 1
+    | succ (succ k) => weight k + 4
+    | succ k => k + 2;
+  return weight 2;
+}

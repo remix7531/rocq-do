@@ -1,0 +1,22 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Code := Nat
+def same (left right : Nat) := left == right
+abbrev Logged := ExceptT Code (StateM (List Nat))
+
+private def emit (n : Nat) : Logged Unit :=
+  modify (fun log => log ++ [n])
+
+private def abortWith (n : Code) : Logged Unit := throw n
+
+def protectedLoop {m : Type -> Type} [Monad m] [MonadExceptOf Code m] [MonadFinally m]
+    (emit abortWith : Nat -> m Unit) : m Unit :=
+@BODY@
+
+private def observe : Prod (Option Unit) (List Nat) :=
+  match ((protectedLoop emit abortWith).run).run [] with
+  | (.ok value, log) => (some value, log)
+  | (.error _, log) => (none, log)
+
+#guard observe == (some (), [0, 100, 100, 100, 11, 7])

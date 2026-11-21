@@ -18,3 +18,16 @@ Definition score (item : option (Count * Count)) : Count :=
 Example fallback : score None = 0 := eq_refl.
 Example early_exit : score (Some (0, 5)) = 5 := eq_refl.
 Example recursion : score (Some (3, 5)) = 19 := eq_refl.
+
+Definition capturedRecursive : nat :=
+@CapturedRecursive@
+.
+Example captured_recursive : capturedRecursive = 15 := eq_refl.
+
+Local Definition keep (n : nat) := if Nat.eqb n 0 then None else Some n.
+Local Definition untilTwo (n : nat) := if Nat.eqb n 2 then None else Some n.
+
+Definition fallbackExits : nat :=
+@FallbackExits@
+.
+Example fallback_exits : fallbackExits = 1 := eq_refl.

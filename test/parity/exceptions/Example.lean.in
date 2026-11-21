@@ -26,6 +26,9 @@ example : observe false false false false true = (.error 23, [11, 2, 11]) := rfl
 example : (checkedUpdate (m := ExceptT Nat Id) (fun _ => pure ()) throw
     true false false false false).run = .ok 8 := rfl
 
+example : (checkedUpdate (m := ExceptT Nat Id) (fun _ => pure ()) throw
+    true false true true false).run = .error 31 := rfl
+
 abbrev Stacked := ExceptT Nat (ExceptT Bool (StateM (List Nat)))
 
 private def emitStacked (n : Nat) : Stacked Unit :=
@@ -36,3 +39,41 @@ private def abortLower (_ : Nat) : Stacked Unit :=
 
 example : ((checkedUpdate emitStacked abortLower true false false false false).run.run).run [] =
   (.error true, [11, 2]) := rfl
+
+private abbrev Flag := Bool
+private abbrev Count := Nat
+
+private def abortUpper (_ : Nat) : Stacked Unit := throwThe Nat 41
+
+private def catchLowerTyped : Stacked Nat :=
+@CatchLowerTyped@
+private def catchUpperTyped : Stacked Nat :=
+@CatchUpperTyped@
+
+#guard match Id.run ((catchLowerTyped.run.run).run []) with
+  | (.ok (.ok value), trace) => value == 7 && trace == [12]
+  | _ => false
+#guard match Id.run ((catchUpperTyped.run.run).run []) with
+  | (.ok (.ok value), trace) => value == 8 && trace == [13]
+  | _ => false
+
+private def catchBothTyped : Stacked Nat :=
+@CatchBothTyped@
+#guard match Id.run ((catchBothTyped.run.run).run []) with
+  | (.ok (.ok value), trace) => value == 9 && trace == [12, 13, 14]
+  | _ => false
+
+private def recordCleanupResult (result : Option Nat) : Stacked (Option Nat) := do
+  emitStacked (result.getD 0)
+  pure result
+
+private def observeCleanupResult (body : Stacked Nat) :=
+  Id.run (((tryFinally' body recordCleanupResult).run.run).run [])
+
+#guard match observeCleanupResult (pure 7) with
+  | (.ok (.ok (value, witness)), trace) => value == 7 && witness == some 7 && trace == [7]
+  | _ => false
+
+#guard match observeCleanupResult (do abortLower 0; pure 7) with
+  | (.error reason, trace) => reason && trace == [0]
+  | _ => false

@@ -1,0 +1,7 @@
+Id.run do {
+  let mut enabled := true;
+  let rec tally (n : Count) : Count := casesOn n 0 (fun k => if enabledAt k then 5 else 9),
+    enabledAt (n : Count) : Flag := casesOn n enabled (fun k => isZero (tally k));
+  enabled := false;
+  return (tally 1, enabledAt 0);
+}

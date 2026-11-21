@@ -8,7 +8,7 @@ Abbreviation some := Some.
 Abbreviation none := None.
 Abbreviation zero := O.
 Abbreviation succ := S.
-Definition casesOn (n initial : nat) (step : nat -> nat) :=
+Definition casesOn {Result : Type} (n : nat) (initial : Result) (step : nat -> Result) :=
   match n with O => initial | S k => step k end.
 Definition excess (n : nat) := if Nat.ltb 4 n then Some (n - 4) else None.
 
@@ -21,6 +21,18 @@ Example base : score 5 7 (some 0) = 38 := eq_refl.
 Example odd_step : score 5 7 (some 1) = 27 := eq_refl.
 Example even_step : score 5 7 (some 4) = 46 := eq_refl.
 Example beyond_limit : score 5 7 (some 5) = 91 := eq_refl.
+
+Abbreviation Flag := bool.
+Definition isZero := Nat.eqb 0.
+Definition heterogeneousCapture : nat * bool :=
+@HeterogeneousCapture@
+.
+Example heterogeneous_capture : heterogeneousCapture = (5, true) := eq_refl.
+
+Definition overlappingRecursive : nat :=
+@OverlappingRecursive@
+.
+Example overlapping_recursive : overlappingRecursive = 5 := eq_refl.
 
 Definition wrap (n : nat) := Some (S n).
 Fail Definition invalid_pattern : nat := do {

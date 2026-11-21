@@ -1,0 +1,10 @@
+do {
+  let mut left := 2;
+  let mut right := 3;
+  twice (do<- {
+    left := left + 1;
+    right := right * 2;
+    emit (left + right);
+  });
+  return (left, right);
+}

@@ -1,0 +1,7 @@
+do {
+  try { abortLower 0; }
+  catch _ignored : Flag => { emitStacked 12; abortUpper 0; }
+  catch _ignored : Count => { emitStacked 13; }
+  finally { emitStacked 14; };
+  return 9;
+}

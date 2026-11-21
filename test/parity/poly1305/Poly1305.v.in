@@ -43,3 +43,8 @@ Proof. vm_compute. reflexivity. Qed.
 Example empty_message : poly1305 rfc_key [] =
   [x01; x03; x80; x8a; xfb; x0d; xb2; xfd; x4a; xbf; xf6; xaf; x41; x49; xf5; x1b].
 Proof. vm_compute. reflexivity. Qed.
+
+Definition small_key := makeKey (x04 :: List.repeat x00 31%nat) eq_refl.
+Example one_full_block : poly1305 small_key (List.repeat x00 16%nat) =
+  x05 :: List.repeat x00 15%nat.
+Proof. vm_compute. reflexivity. Qed.

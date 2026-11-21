@@ -33,9 +33,21 @@ Example later_failure : observe false false false false true = (inl 23, [11; 2; 
 Fail Definition return_in_cleanup : Logged nat :=
   do { try { return 1; } finally { return 2; }; }.
 
+Fail Definition well_typed_return_in_cleanup : Logged nat :=
+  do {
+    try { return 1; } finally {
+      return ExceptionHandling.cleaned;
+      emit 99;
+    };
+  }.
+
 Example plain_exception :
   checkedUpdate (M := sum nat) (fun _ => inr tt) (fun n => inl n)
     true false false false false = inr 8 := eq_refl.
+
+Example plain_cleanup_fails_after_handler_fails :
+  checkedUpdate (M := sum nat) (fun _ => inr tt) (fun n => inl n)
+    true false true true false = inl 31 := eq_refl.
 
 Definition Stacked := eitherT nat (eitherT bool (state (list nat))).
 
@@ -49,3 +61,44 @@ Example cleanup_on_lower_error :
   runState (unEitherT (unEitherT
     (checkedUpdate emitStacked abortLower true false false false false))) [] =
   (inl true, [11; 2]) := eq_refl.
+
+Abbreviation Flag := bool.
+Abbreviation Count := nat.
+
+#[local] Instance stackedLowerException : MonadExc bool Stacked :=
+  {| raise := fun A error =>
+       mkEitherT (@raise bool (eitherT bool (state (list nat))) _ _ error);
+     MonadExc.catch := fun A action handler =>
+       mkEitherT (@MonadExc.catch bool (eitherT bool (state (list nat))) _ _
+         (unEitherT action) (fun error => unEitherT (handler error))) |}.
+
+Definition abortUpper (_ : nat) : Stacked unit := raise (E := nat) 41.
+
+Definition catchLowerTyped : Stacked nat :=
+@CatchLowerTyped@
+.
+Definition catchUpperTyped : Stacked nat :=
+@CatchUpperTyped@
+.
+Example lower_typed_catch : runState (unEitherT (unEitherT catchLowerTyped)) [] =
+  (inr (inr 7), [12]) := eq_refl.
+Example upper_typed_catch : runState (unEitherT (unEitherT catchUpperTyped)) [] =
+  (inr (inr 8), [13]) := eq_refl.
+
+Definition catchBothTyped : Stacked nat :=
+@CatchBothTyped@
+.
+Example later_typed_catch_and_cleanup : runState (unEitherT (unEitherT catchBothTyped)) [] =
+  (inr (inr 9), [12; 13; 14]) := eq_refl.
+
+Definition recordCleanupResult (result : option nat) : Stacked (option nat) :=
+  bind (emitStacked (match result with Some value => value | None => 0 end)) (fun _ => ret result).
+
+Definition observeCleanupResult (body : Stacked nat) :=
+  runState (unEitherT (unEitherT
+    (@ExceptionHandling.finalizeBoth Stacked _ nat (option nat) body recordCleanupResult))) [].
+
+Example successful_cleanup_witness : observeCleanupResult (ret 7) =
+  (inr (inr (7, Some 7)), [7]) := eq_refl.
+Example failed_cleanup_witness : observeCleanupResult (bind (abortLower 0) (fun _ => ret 7)) =
+  (inl true, [0]) := eq_refl.

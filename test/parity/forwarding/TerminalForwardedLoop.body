@@ -1,0 +1,9 @@
+do {
+  for i in [0:3] do {
+    twice (do<- {
+      emit (10 + i);
+      if stop i then { break; };
+    });
+  };
+  return 7;
+}

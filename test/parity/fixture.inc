@@ -3,15 +3,17 @@
 
 (rule
  (target Example.lean)
+ (deps (:bodies (glob_files *.body)))
  (action
   (with-stdout-to %{target}
-   (run awk -f %{dep:../wrap-fixture.awk} %{dep:Algorithm.body} %{dep:Example.lean.in}))))
+   (run awk -f %{dep:../wrap-fixture.awk} %{bodies} %{dep:Example.lean.in}))))
 
 (rule
  (target Example.v)
+ (deps (:bodies (glob_files *.body)))
  (action
   (with-stdout-to %{target}
-   (run awk -f %{dep:../wrap-fixture.awk} %{dep:Algorithm.body} %{dep:Example.v.in}))))
+   (run awk -f %{dep:../wrap-fixture.awk} %{bodies} %{dep:Example.v.in}))))
 
 (alias
  (name runtest-rocq)

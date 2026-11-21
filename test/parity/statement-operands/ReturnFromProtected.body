@@ -1,0 +1,9 @@
+do {
+  try {
+    return (<- fetch 1);
+  } catch reason => {
+    record reason;
+  } finally { record 2; };
+  record 3;
+  return 7;
+}

@@ -1,0 +1,4 @@
+do {
+  try { abortUpper 0; } catch _ignored : Count => { emitStacked 13; };
+  return 8;
+}

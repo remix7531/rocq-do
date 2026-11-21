@@ -1,0 +1,12 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+Require Import Do.
+
+Definition steppedRange (stop : nat) : nat :=
+@BODY@
+.
+
+Example empty : steppedRange 0 = 0 := eq_refl.
+Example exact_stop : steppedRange 6 = 3 := eq_refl.
+Example partial_stride : steppedRange 7 = 9 := eq_refl.

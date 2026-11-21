@@ -36,3 +36,6 @@ private def exampleKey : Key := Subtype.mk
 
 #guard poly1305 exampleKey [] ==
   [0x01, 0x03, 0x80, 0x8a, 0xfb, 0x0d, 0xb2, 0xfd, 0x4a, 0xbf, 0xf6, 0xaf, 0x41, 0x49, 0xf5, 0x1b]
+
+private def smallKey : Key := Subtype.mk (0x04 :: List.replicate 31 0) (by decide)
+#guard poly1305 smallKey (List.replicate 16 0) == 0x05 :: List.replicate 15 0

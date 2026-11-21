@@ -1,0 +1,8 @@
+do {
+  let leftValues := pairList 0 (<- fetch 1);
+  let rightValues := pairList 4 (<- fetch 2);
+  for left in leftValues, right in rightValues do {
+    record (10 * left + right);
+  };
+  return;
+}

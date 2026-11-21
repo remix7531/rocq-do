@@ -1,0 +1,6 @@
+Id.run do {
+  let mut bias := 2;
+  let rec shifted (n : Count) : Count := casesOn n bias (fun k => bias + shifted k);
+  bias := 9;
+  return shifted 2 + bias;
+}

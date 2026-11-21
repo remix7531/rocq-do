@@ -1,0 +1,27 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Structures Require Import Monad MonadExc.
+From ExtLib.Data.Monads Require Import EitherMonad StateMonad.
+Require Import Do.
+Import ListNotations.
+
+Abbreviation Code := nat.
+Definition same := Nat.eqb.
+Definition Logged := eitherT Code (state (list nat)).
+
+Definition emit (n : nat) : Logged unit :=
+  mkEitherT (mkState (fun log => (inr tt, log ++ [n]))).
+
+Definition abortWith (n : Code) : Logged unit := raise n.
+
+Definition protectedLoop {M} {operations : Monad M} {errors : MonadExc Code M}
+    {finalization : ExceptionHandling.MonadFinally M} (emit abortWith : nat -> M unit) : M unit :=
+@BODY@
+.
+
+(* Break and continue leave the protected region through the loop targets, the
+   finalizer runs once per iteration, and a try in tail position still cleans up. *)
+Example jumps_run_cleanup :
+  runState (unEitherT (protectedLoop emit abortWith)) [] = (inr tt, [0; 100; 100; 100; 11; 7]) := eq_refl.

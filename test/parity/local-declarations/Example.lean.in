@@ -11,3 +11,14 @@ def score (item : Option (Prod Count Count)) : Count :=
 #guard score none == 0
 #guard score (some (0, 5)) == 5
 #guard score (some (3, 5)) == 19
+
+private def capturedRecursive : Nat :=
+@CapturedRecursive@
+#guard capturedRecursive == 15
+
+private def keep (n : Nat) := if n == 0 then none else some n
+private def untilTwo (n : Nat) := if n == 2 then none else some n
+
+private def fallbackExits : Nat :=
+@FallbackExits@
+#guard fallbackExits == 1

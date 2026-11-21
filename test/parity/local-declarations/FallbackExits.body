@@ -1,0 +1,9 @@
+Id.run do {
+  let mut total := 0;
+  for i in [0:4] do {
+    let some value := keep i | continue;
+    let some selected := untilTwo value | break;
+    total := total + selected;
+  };
+  return total;
+}

@@ -1,0 +1,13 @@
+do {
+  let mut total := 0;
+  for i in [0:4] do {
+    try {
+      if same i 1 then { continue; };
+      if same i 2 then { break; };
+      total := total + 10;
+      emit i;
+    } finally { emit 100; };
+    total := total + 1;
+  };
+  try { abortWith total; } catch code : Code => { emit code; } finally { emit 7; };
+}
