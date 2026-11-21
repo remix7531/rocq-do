@@ -1,0 +1,13 @@
+do {
+  let mut value := 2;
+  try {
+    value := 12;
+    emit value;
+    check;
+  } catch
+    | some n => { value := value + n; emit value; }
+    | other => { rethrow other; }
+  finally { emit 99; };
+  emit value;
+  return value;
+}

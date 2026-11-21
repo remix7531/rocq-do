@@ -1,0 +1,38 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Logged := ExceptT Nat (StateM (List Nat))
+
+private def emit (n : Nat) : Logged Unit :=
+  modify (fun log => log ++ [n])
+
+private def abortWith (n : Nat) : Logged Unit := throw n
+
+def checkedUpdate {m : Type -> Type} [Monad m] [MonadExcept Nat m] [MonadFinally m]
+    (emit abortWith : Nat -> m Unit)
+    (failInside leaveEarly failHandler failCleanup failAfter : Bool) : m Nat :=
+@BODY@
+
+private def observe (inside early handler cleanup after : Bool) :=
+  ((checkedUpdate emit abortWith inside early handler cleanup after).run).run []
+
+example : observe false false false false false = (.ok 11, [11, 2, 11]) := rfl
+example : observe false true false false false = (.ok 11, [11, 3, 2]) := rfl
+example : observe true false false false false = (.ok 8, [11, 7, 2, 8]) := rfl
+example : observe true false true false false = (.error 19, [11, 7, 2]) := rfl
+example : observe true false true true false = (.error 31, [11, 7, 2]) := rfl
+example : observe false false false false true = (.error 23, [11, 2, 11]) := rfl
+
+example : (checkedUpdate (m := ExceptT Nat Id) (fun _ => pure ()) throw
+    true false false false false).run = .ok 8 := rfl
+
+abbrev Stacked := ExceptT Nat (ExceptT Bool (StateM (List Nat)))
+
+private def emitStacked (n : Nat) : Stacked Unit :=
+  modify (fun log => log ++ [n])
+
+private def abortLower (_ : Nat) : Stacked Unit :=
+  liftM (throw true : ExceptT Bool (StateM (List Nat)) Unit)
+
+example : ((checkedUpdate emitStacked abortLower true false false false false).run.run).run [] =
+  (.error true, [11, 2]) := rfl

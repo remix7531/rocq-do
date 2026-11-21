@@ -1,0 +1,7 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def sumTo (n : Nat) : Nat :=
+@BODY@
+
+#guard sumTo 5 == 10

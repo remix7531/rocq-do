@@ -1,0 +1,11 @@
+  let raw := keyBytes key;
+  let r := clamp (readLE (take 16 raw) false);
+  let s := readLE (drop 16 raw) false;
+  let mut acc := 0;
+  let mut rest := msg;
+  for _ in [0:blocks16 msg] do {
+    let n := readLE (take 16 rest) true;
+    acc := reduce1305 ((acc + n) * r);
+    rest := drop 16 rest;
+  };
+  return tagBytes (acc + s);

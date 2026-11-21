@@ -1,0 +1,16 @@
+Id.run do {
+  let (some fields) := item | return 0;
+  let (count, offset) := fields;
+  let mut bias := offset;
+  let shift (value extra : Count) : Count := value + extra + bias;
+  bias := bias + 1;
+  let rec triangular (n : Count) : Count :=
+    casesOn n 0 (fun k => k + 1 + triangular k);
+  let mut result := shift (triangular count) 2;
+  do {
+    if zeroCount count then { return offset; };
+    let _done : Unit := Id.run do { return; };
+    result := result + bias;
+  };
+  return result;
+}

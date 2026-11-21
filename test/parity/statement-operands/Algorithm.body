@@ -1,0 +1,13 @@
+do {
+  let mut total := (<- fetch 1);
+  let offset := total + (<- fetch 2);
+  total := offset + (<- fetch 3);
+  if positive (<- fetch 4) then {
+    record (<- fetch total);
+  };
+  for i in [:(<- fetch 1)] do {
+    total := total + i;
+  };
+  let last <- fetch (<- fetch total);
+  return ((<- fetch last), (<- fetch (<- fetch (last + 1))));
+}

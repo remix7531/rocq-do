@@ -1,0 +1,5 @@
+sequenceFour
+  (for i in [0:3] do { emit i; })
+  (unless skip do { emit 8; })
+  (beforeAction (return) (try { failWith 5; } catch reason => { emit reason; }))
+  (return 13)

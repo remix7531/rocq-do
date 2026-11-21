@@ -1,0 +1,26 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+Require Import Do.
+Import ListNotations.
+
+Abbreviation Count := nat.
+Abbreviation some := Some.
+Abbreviation none := None.
+Definition Grid := list (list (option nat)).
+Definition rowCount (grid : Grid) := List.length grid.
+Definition cell (grid : Grid) (row col : nat) := nth col (nth row grid []) None.
+Definition positive := Nat.ltb 0.
+Definition same := Nat.eqb.
+
+Definition search (grid : Grid) (width target : nat) : option (nat * nat) * nat :=
+@BODY@
+.
+
+Definition rows : Grid := [[some 0; some 4; none; some 8]; [some 2; some 8; some 3]].
+
+Example hit : search rows 4 8 = (some (1, 1), 3) := eq_refl.
+Example miss : search rows 4 7 = (none, 4) := eq_refl.
+Example skipped_zero : search rows 4 0 = (none, 4) := eq_refl.
+Example empty : search [] 4 8 = (none, 0) := eq_refl.

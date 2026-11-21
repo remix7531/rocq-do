@@ -1,0 +1,20 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def Payload : Bool -> Type
+  | true => Nat
+  | false => Prod Nat Nat
+
+def whenSet (_flag : Bool) (_h : _flag = true) := 10
+def whenClear (_flag : Bool) (_h : Not (_flag = true)) := 20
+
+abbrev inBudget (n : Nat) := n < 15
+def snapshot {n : Nat} (_ : inBudget n) := n
+
+def payload (flag : Bool) (item : Option Nat) : Payload flag :=
+@BODY@
+
+example : payload true (some 3) = (26 : Nat) := rfl
+example : payload false (some 3) = (23, 24) := rfl
+example : payload true none = (21 : Nat) := rfl
+example : payload false none = (21, 22) := rfl

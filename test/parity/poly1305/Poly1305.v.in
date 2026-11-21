@@ -1,0 +1,45 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List NArith Strings.Ascii Strings.Byte Strings.String.
+Require Import Do.
+Import ListNotations.
+
+Definition Bytes := list byte.
+Definition byteCount := @List.length byte.
+Definition byteAt (data : Bytes) (i : nat) : N := Byte.to_N (nth i data x00).
+Definition take := @firstn byte.
+Definition drop := @skipn byte.
+
+Record Key := makeKey { keyBytes : Bytes; keyLength : byteCount keyBytes = 32 }.
+Definition blocks16 (msg : Bytes) : nat := Nat.div (byteCount msg + 15) 16.
+Definition clamp (r : N) : N := N.land r 0x0ffffffc0ffffffc0ffffffc0fffffff.
+Definition reduce1305 (value : N) : N := (value mod (2^130 - 5))%N.
+Definition tagBytes (value : N) : Bytes :=
+  map (fun i => byte_of_ascii (ascii_of_N (N.shiftr value (N.of_nat (8 * i))))) (seq 0 16).
+
+Local Open Scope N_scope.
+
+@README_BEGIN@
+Definition readLE (data : Bytes) (padded : bool) : N := do {
+@READ_LE@
+}.
+
+Definition poly1305 (key : Key) (msg : Bytes) : Bytes := do {
+@POLY1305@
+}.
+@README_END@
+
+(* RFC 8439, section 2.5.2. *)
+Definition rfc_key := makeKey
+  [x85; xd6; xbe; x78; x57; x55; x6d; x33; x7f; x44; x52; xfe; x42; xd5; x06; xa8;
+   x01; x03; x80; x8a; xfb; x0d; xb2; xfd; x4a; xbf; xf6; xaf; x41; x49; xf5; x1b] eq_refl.
+
+Example rfc8439_tag :
+  poly1305 rfc_key (list_byte_of_string "Cryptographic Forum Research Group"%string) =
+  [xa8; x06; x1d; xc1; x30; x51; x36; xc6; xc2; x2b; x8b; xaf; x0c; x01; x27; xa9].
+Proof. vm_compute. reflexivity. Qed.
+
+Example empty_message : poly1305 rfc_key [] =
+  [x01; x03; x80; x8a; xfb; x0d; xb2; xfd; x4a; xbf; xf6; xaf; x41; x49; xf5; x1b].
+Proof. vm_compute. reflexivity. Qed.

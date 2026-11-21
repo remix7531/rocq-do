@@ -1,0 +1,7 @@
+do {
+  let (some rate) <- lookupRate key | return 0;
+  let (units, fee) <- quantity key;
+  let rebate credit debit <- adjustment key | return fee;
+  let [] <- pending key | return credit;
+  return units * rate + fee + credit - debit;
+}

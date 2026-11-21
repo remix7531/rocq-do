@@ -1,0 +1,7 @@
+  let mut value := 0;
+  let mut place := 1;
+  for i in [0:byteCount data] do {
+    value := value + place * byteAt data i;
+    place := place * 256;
+  };
+  return if padded then value + place else value;

@@ -1,0 +1,16 @@
+Id.run do {
+  let mut visited : Count := 0;
+  for row in [0:rowCount grid] do {
+    for col in [0:width] do {
+      let value := cell grid row col;
+      if let some value := value then {
+        unless (positive value) do { continue; };
+        visited := visited + 1;
+        if same value target then {
+          return (some (row, col), visited);
+        };
+      } else { break; };
+    };
+  };
+  return (none, visited);
+}

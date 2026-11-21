@@ -1,0 +1,22 @@
+do {
+  let mut value := 1;
+  try {
+    value := value + 10;
+    emit value;
+    if failInside then { abortWith 7; };
+    if leaveEarly then {
+      try { return value; } finally { emit 3; };
+    };
+  } catch reason => {
+    emit reason;
+    if failHandler then { abortWith 19; };
+    value := value + reason;
+  } finally {
+    value := value + 1;
+    emit value;
+    if failCleanup then { abortWith 31; };
+  };
+  emit value;
+  if failAfter then { abortWith 23; };
+  return value;
+}

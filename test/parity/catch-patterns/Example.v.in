@@ -1,0 +1,21 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Structures Require Import Monad MonadExc.
+From ExtLib.Data.Monads Require Import EitherMonad StateMonad.
+Require Import Do.
+Import ListNotations.
+Abbreviation some := Some.
+
+Definition Logged := eitherT (option nat) (state (list nat)).
+Definition emit (n : nat) : Logged unit := mkEitherT (mkState (fun log => (inr tt, log ++ [n]))).
+Definition rethrow (error : option nat) : Logged unit := raise error.
+Definition handled (check : Logged unit) : Logged nat :=
+@BODY@
+.
+
+Definition observe action := runState (unEitherT (handled action)) [].
+Example succeeds : observe (ret tt) = (inr 12, [12; 99; 12]) := eq_refl.
+Example handles : observe (raise (Some 5)) = (inr 7, [12; 7; 99; 7]) := eq_refl.
+Example rethrows : observe (raise (@None nat)) = (inl None, [12; 99]) := eq_refl.

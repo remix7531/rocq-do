@@ -1,0 +1,18 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Trace := ExceptT Nat (StateM (List Nat))
+def emit (value : Nat) : Trace Unit := modify (fun xs => xs ++ [value])
+def failWith (reason : Nat) : Trace Unit := throw reason
+def beforeAction (a b : Trace Unit) := a *> b
+def sequenceFour (a b c : Trace Unit) (d : Trace Nat) : Trace Nat := a *> b *> c *> d
+
+def implicitBlocks (skip : Bool) : Trace Nat :=
+@BODY@
+
+private def observe (skip : Bool) :=
+  let (result, log) := Id.run ((implicitBlocks skip).run.run [])
+  (result.toOption, log)
+
+#guard observe false == (some 13, [0, 1, 2, 8, 5])
+#guard observe true == (some 13, [0, 1, 2, 5])

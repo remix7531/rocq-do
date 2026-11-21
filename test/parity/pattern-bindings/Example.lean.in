@@ -1,0 +1,22 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+inductive Adjustment where
+  | rebate (credit debit : Nat)
+  | unavailable
+open Adjustment
+
+def charge {m : Type -> Type} [Monad m] (lookupRate : Nat -> m (Option Nat))
+    (quantity : Nat -> m (Prod Nat Nat)) (adjustment : Nat -> m Adjustment)
+    (pending : Nat -> m (List Nat)) (key : Nat) : m Nat :=
+@BODY@
+
+def withRate := charge (m := Option) (fun k => some (some k)) (fun _ => some (5, 2))
+def withRebate := withRate (fun _ => some (rebate 4 1))
+
+#guard withRebate (fun _ => some []) 3 == some 20
+#guard withRebate (fun _ => some [1]) 3 == some 4
+#guard withRebate (fun _ => none) 3 == none
+#guard withRate (fun _ => some unavailable) (fun _ => none) 3 == some 2
+#guard charge (m := Option) (fun _ => some none) (fun _ => none) (fun _ => none) (fun _ => none) 3 == some 0
+#guard charge (m := Option) (fun _ => none) (fun _ => some (5, 2)) (fun _ => none) (fun _ => none) 3 == none

@@ -1,0 +1,20 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+Require Import Do.
+Import ListNotations.
+
+Abbreviation Count := nat.
+Abbreviation Reading := (option nat).
+Abbreviation some := Some.
+Abbreviation none := None.
+Definition below := Nat.ltb.
+
+Definition elevation (readings : list Reading) : nat * nat :=
+@BODY@
+.
+
+Example gap : elevation [some 10; some 13; some 11; none; some 25; some 20] = (3, 7) := eq_refl.
+Example flat : elevation [some 5; some 5] = (0, 0) := eq_refl.
+Example empty : elevation [] = (0, 0) := eq_refl.

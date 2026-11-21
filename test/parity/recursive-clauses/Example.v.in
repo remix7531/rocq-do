@@ -1,0 +1,39 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+Require Import Do.
+
+Abbreviation Count := nat.
+Abbreviation some := Some.
+Abbreviation none := None.
+Abbreviation zero := O.
+Abbreviation succ := S.
+Definition casesOn (n initial : nat) (step : nat -> nat) :=
+  match n with O => initial | S k => step k end.
+Definition excess (n : nat) := if Nat.ltb 4 n then Some (n - 4) else None.
+
+Definition score (input : option Count) : Count :=
+@BODY@
+.
+
+Example missing : score None = 90 := eq_refl.
+Example base : score (some 0) = 22 := eq_refl.
+Example odd_step : score (some 1) = 20 := eq_refl.
+Example even_step : score (some 4) = 30 := eq_refl.
+Example beyond_limit : score (some 5) = 91 := eq_refl.
+
+Definition wrap (n : nat) := Some (S n).
+Fail Definition invalid_pattern : nat := do {
+  let wrap x := Some 3 | return 0;
+  return x;
+}.
+
+Fail Definition missing_equation : nat := do {
+  let rec count : Count -> Count | succ k => k;
+  return count 0;
+}.
+
+Fail Definition unguarded : nat := do {
+  let rec count : Count -> Count | zero => 0 | succ k => count (succ k);
+  return count 1;
+}.

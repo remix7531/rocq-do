@@ -1,0 +1,14 @@
+; SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+; SPDX-License-Identifier: MIT
+
+(rocq.theory
+ (name DoTests)
+ (rocqdep_flags :standard -Q ../../public "" %{dep:../../public/Do.v})
+ (theories Do))
+
+(alias
+ (name runtest)
+ (deps Scope.vo Extensions.vo))
+
+(cram
+ (deps ../../public/Do.vo (glob_files_rec ../../theories/*.vo)))

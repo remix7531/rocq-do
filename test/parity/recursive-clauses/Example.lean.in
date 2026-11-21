@@ -1,0 +1,15 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Count := Nat
+open Nat (zero succ casesOn)
+def excess (n : Nat) := if 4 < n then some (n - 4) else none
+
+def score (input : Option Count) : Count :=
+@BODY@
+
+#guard score none == 90
+#guard score (some 0) == 22
+#guard score (some 1) == 20
+#guard score (some 4) == 30
+#guard score (some 5) == 91

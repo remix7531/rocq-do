@@ -1,0 +1,22 @@
+Id.run do {
+  let mut ascent : Count := 0;
+  let mut descent : Count := 0;
+  let mut last : Reading := none;
+  for reading in readings do {
+    match reading with
+    | some current => {
+      if let some previous := last then {
+        if below previous current then {
+          have change : Count := current - previous;
+          ascent := ascent + change;
+        } else if below current previous then {
+          let change : Count := previous - current;
+          descent := descent + change;
+        };
+      };
+      last := some current;
+    }
+    | none => { last := none; };
+  };
+  return (ascent, descent);
+}

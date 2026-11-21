@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+# SPDX-License-Identifier: MIT
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  opam:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install and test the Rocq package
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/source:ro" rocq/rocq-prover:9.2.0 bash -euc '
+            cp -R /source /tmp/package
+            cd /tmp/package
+            if command -v lean; then
+              echo "The opam installation test requires a switch without Lean." >&2
+              exit 1
+            fi
+            opam update
+            opam pin remove --no-action dune
+            opam install --yes .
+            opam exec -- sh test/consumer/check.sh "$(opam var lib)/coq/user-contrib"
+          '
+  nix:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0
+      - run: nix develop --accept-flake-config --command dune runtest

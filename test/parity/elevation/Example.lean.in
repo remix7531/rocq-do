@@ -1,0 +1,13 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Count := Nat
+abbrev Reading := Option Nat
+def below (left right : Nat) : Bool := decide (left < right)
+
+def elevation (readings : List Reading) : Prod Nat Nat :=
+@BODY@
+
+#guard elevation [some 10, some 13, some 11, none, some 25, some 20] == (3, 7)
+#guard elevation [some 5, some 5] == (0, 0)
+#guard elevation [] == (0, 0)

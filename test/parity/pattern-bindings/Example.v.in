@@ -1,0 +1,28 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From ExtLib.Structures Require Import Monad.
+From ExtLib.Data.Monads Require Import OptionMonad.
+From Stdlib Require Import List.
+Require Import Do.
+Import ListNotations.
+
+Abbreviation some := Some.
+
+Inductive Adjustment := rebate (credit debit : nat) | unavailable.
+
+Definition charge {M : Type -> Type} {operations : Monad M}
+    (lookupRate : nat -> M (option nat)) (quantity : nat -> M (nat * nat)%type)
+    (adjustment : nat -> M Adjustment) (pending : nat -> M (list nat)) (key : nat) : M nat :=
+@BODY@
+.
+
+Definition withRate := charge (fun k => Some (Some k)) (fun _ => Some (5, 2)).
+Definition withRebate := withRate (fun _ => Some (rebate 4 1)).
+
+Example found : withRebate (fun _ => Some []) 3 = Some 20 := eq_refl.
+Example pending_items : withRebate (fun _ => Some [1]) 3 = Some 4 := eq_refl.
+Example failed_pending : withRebate (fun _ => None) 3 = None := eq_refl.
+Example no_rebate : withRate (fun _ => Some unavailable) (fun _ => None) 3 = Some 2 := eq_refl.
+Example missing : charge (fun _ => Some None) (fun _ => None) (fun _ => None) (fun _ => None) 3 = Some 0 := eq_refl.
+Example failed_lookup : charge (fun _ => None) (fun _ => Some (5, 2)) (fun _ => None) (fun _ => None) 3 = None := eq_refl.

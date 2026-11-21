@@ -1,0 +1,11 @@
+do {
+  let seed <- (do { let x <- supply 1; return x; });
+  let mut total <- supply (seed + 1);
+  total <- supply (total + 1);
+  if let successor previous <- supply total then { emit previous; } else { return 42; };
+  for i in [0:4] do {
+    if stopAt i then { return total; };
+    emit i;
+  };
+  supply (total + 10);
+}

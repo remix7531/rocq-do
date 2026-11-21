@@ -1,0 +1,39 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Structures Require Import Monad.
+From ExtLib.Data.Monads Require Import EitherMonad StateMonad.
+Require Import Do.
+Import ListNotations.
+
+Definition Logged := eitherT nat (state (list nat)).
+Definition positive := Nat.ltb 0.
+Definition fetchAt (failAt n : nat) : Logged nat :=
+  mkEitherT (mkState (fun log => (if Nat.eqb failAt n then inl n else inr (S n), log ++ [n]))).
+Definition record (n : nat) : Logged unit :=
+  mkEitherT (mkState (fun log => (inr tt, log ++ [100 + n]))).
+
+Definition run (fetch : nat -> Logged nat) : Logged (prod nat nat) :=
+@BODY@
+.
+
+Definition fetchPair {M} {operations : Monad M} (fetch : nat -> M nat) (last : nat) : M (prod nat nat) :=
+  do { return ((<- fetch last), (<- fetch (<- fetch (last + 1)))); }.
+
+Example return_binds {M} {operations : Monad M} (fetch : nat -> M nat) (last : nat) :
+  fetchPair fetch last =
+  bind (fetch last) (fun first =>
+    bind (fetch (last + 1)) (fun next =>
+      bind (fetch next) (fun second => ret (first, second)))).
+Proof. reflexivity. Qed.
+
+Definition observe failAt := runState (unEitherT (run (fetchAt failAt))) [].
+Example succeeds : observe 0 = (inr (13, 15), [1; 2; 3; 4; 9; 110; 1; 10; 11; 12; 13; 14]) := eq_refl.
+Example skipped_effect : observe 9 = (inl 9, [1; 2; 3; 4; 9]) := eq_refl.
+Example nested_failure : observe 10 = (inl 10, [1; 2; 3; 4; 9; 110; 1; 10]) := eq_refl.
+Example first_return_operand_fails : observe 12 = (inl 12, [1; 2; 3; 4; 9; 110; 1; 10; 11; 12]) := eq_refl.
+Example nested_return_operand_fails : observe 13 = (inl 13, [1; 2; 3; 4; 9; 110; 1; 10; 11; 12; 13]) := eq_refl.
+
+Fail Definition conditional_operand (b : bool) (f : option nat) : option nat :=
+  do { return if b then (<- f) else 0; }.

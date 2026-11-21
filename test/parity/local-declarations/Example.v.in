@@ -1,0 +1,20 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+Require Import Do.
+
+Abbreviation Count := nat.
+Abbreviation Unit := unit.
+Abbreviation some := Some.
+Definition zeroCount := Nat.eqb 0.
+
+Definition casesOn (n initial : nat) (step : nat -> nat) :=
+  match n with O => initial | S k => step k end.
+
+Definition score (item : option (Count * Count)) : Count :=
+@BODY@
+.
+
+Example fallback : score None = 0 := eq_refl.
+Example early_exit : score (Some (0, 5)) = 5 := eq_refl.
+Example recursion : score (Some (3, 5)) = 19 := eq_refl.

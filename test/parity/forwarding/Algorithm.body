@@ -1,0 +1,15 @@
+do {
+  let mut count := 0;
+  twice (do<- {
+    count := count + 1;
+    emit count;
+    if stop then { return count; };
+  });
+  withInputs count (fun left right => do<- {
+    count := count + left * right;
+    emit count;
+    if stopInCallback then { return count; };
+  });
+  emit 8;
+  return count + 10;
+}

@@ -1,0 +1,26 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+Require Import Do.
+From Stdlib.Arith Require Import PeanoNat.
+From Stdlib.Classes Require Import DecidableClass.
+
+Abbreviation some := Some.
+Abbreviation none := None.
+Definition Payload (flag : bool) : Type := if flag then nat else (nat * nat)%type.
+Definition whenSet (flag : bool) (_ : flag = true) := 10.
+Definition whenClear (flag : bool) (_ : flag <> true) := 20.
+
+Definition inBudget (n : nat) := n < 15.
+#[local] Instance budgetDecision n : Decidable (inBudget n) :=
+  {| Decidable_witness := Nat.ltb n 15; Decidable_spec := Nat.ltb_lt n 15 |}.
+Definition snapshot {n : nat} (_ : inBudget n) := n.
+
+Definition payload (flag : bool) (item : option nat) : Payload flag :=
+@BODY@
+.
+
+Example both : payload true (some 3) = 26 := eq_refl.
+Example clear : payload false (some 3) = (23, 24) := eq_refl.
+Example empty : payload true none = 21 := eq_refl.
+Example empty_clear : payload false none = (21, 22) := eq_refl.

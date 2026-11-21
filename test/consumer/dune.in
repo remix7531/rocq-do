@@ -1,0 +1,8 @@
+; SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+; SPDX-License-Identifier: MIT
+
+(rocq.theory
+ (name External)
+ (theories Do Stdlib Ltac2 ExtLib)
+ (flags :standard -Q %{env:ROCQ_DO_USER_CONTRIB=} "")
+ (rocqdep_flags :standard -Q %{env:ROCQ_DO_USER_CONTRIB=} ""))

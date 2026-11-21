@@ -1,0 +1,7 @@
+Id.run do {
+  let mut total := 0;
+  for i in [0:n] do {
+    total := total + i;
+  };
+  return total;
+}

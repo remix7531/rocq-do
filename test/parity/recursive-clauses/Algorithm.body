@@ -1,0 +1,13 @@
+Id.run do {
+  let mut bias := 3;
+  let rec weight : Count -> Count
+    | zero => bias
+    | succ zero => bias + 2
+    | succ (succ k) => weight k + 4;
+  let rec even (n : Count) : Count := casesOn n bias (fun k => odd k),
+    odd (n : Count) : Count := casesOn n 1 (fun k => even k);
+  bias := bias + 10;
+  let some count := input | return 90;
+  let none := excess count | return 91;
+  return (weight count + even count + odd (succ count) + bias);
+}

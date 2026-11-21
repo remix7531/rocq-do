@@ -1,0 +1,10 @@
+Id.run do {
+  let mut total := 0;
+  for weight in [1:stop:2], x in values do {
+    total := total + weight * x;
+  };
+  for present : x in values do {
+    total := total + checkedValue values x present;
+  };
+  return total;
+}

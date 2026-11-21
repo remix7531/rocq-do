@@ -1,0 +1,12 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def checkedValue (values : List Nat) (x : Nat) (_ : Membership.mem values x) := x
+
+def weightedSamples (values : List Nat) (stop : Nat) : Nat :=
+@BODY@
+
+#guard weightedSamples [] 8 == 0
+#guard weightedSamples [2, 5] 10 == 24
+#guard weightedSamples [2, 5, 8] 3 == 17
+#guard weightedSamples [2, 5] 0 == 7

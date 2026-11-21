@@ -1,0 +1,13 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Logged := ExceptT (Option Nat) (StateM (List Nat))
+def emit (n : Nat) : Logged Unit := modify (fun log => log ++ [n])
+def rethrow (error : Option Nat) : Logged Unit := throw error
+def handled (check : Logged Unit) : Logged Nat :=
+@BODY@
+
+def observe (action : Logged Unit) := ((handled action).run).run []
+example : observe (pure ()) = (.ok 12, [12, 99, 12]) := rfl
+example : observe (throw (some 5)) = (.ok 7, [12, 7, 99, 7]) := rfl
+example : observe (throw (none : Option Nat)) = (.error none, [12, 99]) := rfl

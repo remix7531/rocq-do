@@ -1,0 +1,51 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Structures Require Import Monad MonadExc.
+From ExtLib.Data.Monads Require Import EitherMonad StateMonad.
+Require Import Do.
+Import ListNotations.
+
+Definition Logged := eitherT nat (state (list nat)).
+
+Definition emit (n : nat) : Logged unit :=
+  mkEitherT (mkState (fun log => (inr tt, log ++ [n]))).
+
+Definition abortWith (n : nat) : Logged unit := raise n.
+
+Definition checkedUpdate {M} {operations : Monad M} {errors : MonadExc nat M}
+    {finalization : ExceptionHandling.MonadFinally M} (emit abortWith : nat -> M unit)
+    (failInside leaveEarly failHandler failCleanup failAfter : bool) : M nat :=
+@BODY@
+.
+
+Definition observe (inside early handler cleanup after : bool) :=
+  runState (unEitherT (checkedUpdate emit abortWith inside early handler cleanup after)) [].
+
+Example completed : observe false false false false false = (inr 11, [11; 2; 11]) := eq_refl.
+Example returned : observe false true false false false = (inr 11, [11; 3; 2]) := eq_refl.
+Example caught : observe true false false false false = (inr 8, [11; 7; 2; 8]) := eq_refl.
+Example handler_failed : observe true false true false false = (inl 19, [11; 7; 2]) := eq_refl.
+Example cleanup_failed : observe true false true true false = (inl 31, [11; 7; 2]) := eq_refl.
+Example later_failure : observe false false false false true = (inl 23, [11; 2; 11]) := eq_refl.
+
+Fail Definition return_in_cleanup : Logged nat :=
+  do { try { return 1; } finally { return 2; }; }.
+
+Example plain_exception :
+  checkedUpdate (M := sum nat) (fun _ => inr tt) (fun n => inl n)
+    true false false false false = inr 8 := eq_refl.
+
+Definition Stacked := eitherT nat (eitherT bool (state (list nat))).
+
+Definition emitStacked (n : nat) : Stacked unit :=
+  mkEitherT (mkEitherT (mkState (fun log => (inr (inr tt), log ++ [n])))).
+
+Definition abortLower (_ : nat) : Stacked unit :=
+  mkEitherT (mkEitherT (mkState (fun log => (inl true, log)))).
+
+Example cleanup_on_lower_error :
+  runState (unEitherT (unEitherT
+    (checkedUpdate emitStacked abortLower true false false false false))) [] =
+  (inl true, [11; 2]) := eq_refl.

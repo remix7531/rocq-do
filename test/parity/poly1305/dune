@@ -1,0 +1,41 @@
+; SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+; SPDX-License-Identifier: MIT
+
+(rule
+ (targets Poly1305.lean poly1305-lean.inc)
+ (action
+  (with-stdout-to Poly1305.lean
+   (run awk -v example=poly1305-lean.inc -f %{dep:render-poly1305.awk}
+    %{dep:ReadLE.body} %{dep:Poly1305.body} %{dep:Poly1305.lean.in}))))
+
+(rule
+ (targets Poly1305.v poly1305-rocq.inc)
+ (action
+  (with-stdout-to Poly1305.v
+   (run awk -v example=poly1305-rocq.inc -f %{dep:render-poly1305.awk}
+    %{dep:ReadLE.body} %{dep:Poly1305.body} %{dep:Poly1305.v.in}))))
+
+(rule
+ (target readme-lean.inc)
+ (action
+  (with-stdout-to %{target}
+   (run awk -v language=lean4 -f %{dep:readme-fixture.awk} %{dep:../../../README.md}))))
+
+(rule
+ (target readme-rocq.inc)
+ (action
+  (with-stdout-to %{target}
+   (run awk -v language=coq -f %{dep:readme-fixture.awk} %{dep:../../../README.md}))))
+
+(rocq.theory
+ (name Poly1305Parity)
+ (theories Do Stdlib))
+
+(rule
+ (alias runtest)
+ (deps Poly1305.vo ../../lean-toolchain)
+ (action
+  (progn
+   (diff poly1305-lean.inc readme-lean.inc)
+   (diff poly1305-rocq.inc readme-rocq.inc)
+   (run %{bin:lean} %{dep:Poly1305.lean}))))

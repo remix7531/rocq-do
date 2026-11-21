@@ -1,0 +1,18 @@
+Id.run do {
+  let mut total := 2;
+  if h : flag then {
+    total := whenSet flag h;
+  } else {
+    total := whenClear flag h;
+  };
+  if room : inBudget total then {
+    total := total + snapshot room;
+  };
+  match item, flag with
+  | some n, true => { total := total + 2 * n; }
+  | some n, false => { total := total + n; }
+  | none, _ => { total := total + 1; };
+  match (dependent := true) flag with
+  | true => { return total; }
+  | false => { return (total, total + 1); };
+}

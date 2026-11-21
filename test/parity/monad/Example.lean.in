@@ -1,0 +1,26 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+@[match_pattern] abbrev successor := Nat.succ
+
+def actions {m : Type -> Type} [Monad m]
+    (supply : Nat -> m Nat) (emit : Nat -> m Unit) (stopAt : Nat -> Bool) : m Nat :=
+@BODY@
+
+#guard Id.run (actions (m := Id) id (fun _ => ()) (fun _ => false)) == 13
+#guard Id.run (actions (m := Id) (fun _ => 0) (fun _ => ()) (fun _ => false)) == 42
+#guard actions (m := Option) some (fun _ => some ()) (fun i => i == 1) == some 3
+#guard actions (m := Option) (fun n => if n == 2 then none else some n)
+  (fun _ => some ()) (fun _ => false) == none
+#guard actions (m := Option) some (fun n => if n == 1 then none else some ())
+  (fun _ => false) == none
+
+private def supplyTrace (n : Nat) : StateM (List Nat) Nat :=
+  fun log => (n, log ++ [n])
+private def emitTrace (n : Nat) : StateM (List Nat) Unit :=
+  fun log => ((), log ++ [100 + n])
+
+#guard Id.run ((actions supplyTrace emitTrace (fun i => i == 1)).run []) ==
+  (3, [1, 2, 3, 3, 102, 100])
+#guard Id.run ((actions supplyTrace emitTrace (fun _ => false)).run []) ==
+  (13, [1, 2, 3, 3, 102, 100, 101, 102, 103, 13])

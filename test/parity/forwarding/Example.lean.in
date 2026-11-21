@@ -1,0 +1,25 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Trace := StateM (List Nat)
+
+def emit (n : Nat) : Trace Unit := modify (fun log => log ++ [n])
+
+def replay {A} (body : Trace A) : Trace A := do
+  let _ <- body
+  emit 7
+  body
+
+def replayWith {A} (base : Nat) (body : Nat -> Nat -> Trace A) : Trace A := do
+  let _ <- body (base + 1) 3
+  emit 9
+  body 4 5
+
+def forwarded {m : Type -> Type} [Monad m]
+    (twice : {A : Type} -> m A -> m A) (withInputs : {A : Type} -> Nat -> (Nat -> Nat -> m A) -> m A)
+    (emit : Nat -> m Unit) (stop stopInCallback : Bool) : m Nat :=
+@BODY@
+
+#guard Id.run ((forwarded (m := Trace) replay replayWith emit false false).run []) == (31, [1, 7, 1, 7, 9, 21, 8])
+#guard Id.run ((forwarded (m := Trace) replay replayWith emit true false).run []) == (1, [1, 7, 1])
+#guard Id.run ((forwarded (m := Trace) replay replayWith emit false true).run []) == (21, [1, 7, 1, 7, 9, 21])

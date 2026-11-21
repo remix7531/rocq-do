@@ -1,0 +1,25 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Structures Require Import Monad MonadExc.
+From ExtLib.Data.Monads Require Import EitherMonad StateMonad.
+Require Import Do.
+Import ListNotations.
+
+Definition Trace := eitherT nat (state (list nat)).
+Definition emit (value : nat) : Trace unit :=
+  mkEitherT (mkState (fun xs => (inr tt, xs ++ [value]))).
+Definition failWith (reason : nat) : Trace unit := raise reason.
+Definition beforeAction (a b : Trace unit) : Trace unit := bind a (fun _ => b).
+Definition sequenceFour (a b c : Trace unit) (d : Trace nat) : Trace nat :=
+  bind a (fun _ => bind b (fun _ => bind c (fun _ => d))).
+
+Definition implicitBlocks (skip : bool) : Trace nat :=
+@BODY@
+.
+
+Example all_effects : runState (unEitherT (implicitBlocks false)) [] =
+  (inr 13, [0; 1; 2; 8; 5]) := eq_refl.
+Example unless_skipped : runState (unEitherT (implicitBlocks true)) [] =
+  (inr 13, [0; 1; 2; 5]) := eq_refl.

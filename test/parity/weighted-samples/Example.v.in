@@ -1,0 +1,17 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+Require Import Do.
+Import ListNotations.
+
+Definition checkedValue (values : list nat) (x : nat) (_ : In x values) := x.
+
+Definition weightedSamples (values : list nat) (stop : nat) : nat :=
+@BODY@
+.
+
+Example empty : weightedSamples [] 8 = 0 := eq_refl.
+Example shorter_list : weightedSamples [2; 5] 10 = 24 := eq_refl.
+Example shorter_range : weightedSamples [2; 5; 8] 3 = 17 := eq_refl.
+Example reversed_range : weightedSamples [2; 5] 0 = 7 := eq_refl.

@@ -1,0 +1,54 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Structures Require Import Monad.
+From ExtLib.Data.Monads Require Import IdentityMonad StateMonad.
+Require Import Do.
+Import ListNotations.
+
+Abbreviation successor := S.
+
+Definition actions {M : Type -> Type} {operations : Monad M}
+    (supply : nat -> M nat) (emit : nat -> M unit) (stopAt : nat -> bool) : M nat :=
+@BODY@
+.
+
+Example identity_actions : unIdent (actions mkIdent (fun _ => mkIdent tt) (fun _ => false)) = 13.
+Proof. reflexivity. Qed.
+Example failed_pattern :
+  unIdent (actions (fun _ => mkIdent 0) (fun _ => mkIdent tt) (fun _ => false)) = 42.
+Proof. reflexivity. Qed.
+Example option_actions : actions (@Some nat) (fun _ => Some tt) (Nat.eqb 1) = Some 3.
+Proof. reflexivity. Qed.
+Example failed_binding :
+  actions (fun n => if Nat.eqb n 2 then None else Some n)
+    (fun _ => Some tt) (fun _ => false) = None.
+Proof. reflexivity. Qed.
+Example failed_action :
+  actions (@Some nat) (fun n => if Nat.eqb n 1 then None else Some tt) (fun _ => false) = None.
+Proof. reflexivity. Qed.
+
+Definition supplyTrace (n : nat) : state (list nat) nat :=
+  mkState (fun log => (n, log ++ [n])).
+Definition emitTrace (n : nat) : state (list nat) unit :=
+  mkState (fun log => (tt, log ++ [100 + n])).
+
+Example early_trace : runState (actions supplyTrace emitTrace (Nat.eqb 1)) [] =
+  (3, [1; 2; 3; 3; 102; 100]).
+Proof. reflexivity. Qed.
+Example full_trace : runState (actions supplyTrace emitTrace (fun _ => false)) [] =
+  (13, [1; 2; 3; 3; 102; 100; 101; 102; 103; 13]).
+Proof. reflexivity. Qed.
+
+Example pure_some : (Id.run do { return Some 2; }) = Some 2.
+Proof. reflexivity. Qed.
+Definition pure_none : option nat := Id.run do { return None; }.
+Definition pure_nil : list nat := Id.run do { return nil; }.
+Fail Definition mismatch : option nat := do { let x <- Some true; return x; }.
+Fail Definition bare_nested_action : option nat :=
+  do { let x <- do { return 2; }; return (x + 1); }.
+Fail Definition bare_nested_mutable : option nat :=
+  do { let mut x <- do { return 2; }; return (x + 1); }.
+Fail Definition bare_nested_assignment : option nat :=
+  do { let mut x := 0; x <- do { return 2; }; return (x + 1); }.
