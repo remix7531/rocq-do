@@ -21,7 +21,8 @@ Declare Custom Entry do_body.
 Local Notation "'bindingFor' e" :=
   (ltac2:(first
     [ apply BlockExecution.pureLet; StatementOperands.elaborate_operand e
-    | apply ActionSequencing.bindLocal; NestedActions.elaborate_operand e ]))
+    | apply ActionSequencing.bindLocal; NestedActions.elaborate_operand e
+    | apply ActionSequencing.withInitializer; NestedActions.elaborate_initializer e ]))
   (at level 1, e at level 0, only parsing).
 
 Notation "'withOperand' e k" := (ActionSequencing.withBinding (bindingFor e) k)
@@ -39,7 +40,7 @@ Ltac2 elaborate_block start body :=
   | _ => ()
   end;
   exact (BlockExecution.runMonadic $preterm:start
-    (fun _ : BlockExecution.MonadicStart => let boundary := BlockExecution.monadicStart in $preterm:body)).
+    (fun _ : BlockExecution.MonadicStart => let boundary := BlockExecution.monadicBoundary $expected in $preterm:body)).
 
 Notation "'Id.run' 'do' '{' start body '}'" :=
   (BlockExecution.runWith start (fun _ : BlockExecution.BlockStart => let boundary := BlockExecution.blockStart in body))
@@ -50,36 +51,73 @@ Notation "'do' '{' start body '}'" := (ltac2:(elaborate_block start body))
   (at level 0, start custom do_start at level 0, body custom do_statements at level 200,
    only parsing).
 
+(* Program must see holes in a Gallina return operand during pretyping. *)
+Notation "'Id.run' 'do' '{' 'return' e ; tail '}'" :=
+  (let boundary := BlockExecution.blockStart in e)
+  (at level 0, e constr at level 200, tail custom do_statements at level 200, only parsing).
+Notation "'Id.run' 'do' '{' 'return' ; tail '}'" := tt
+  (at level 0, tail custom do_statements at level 200, only parsing).
+
 Notation "body" := body
   (in custom do_statements at level 0, body custom do_statement at level 200, only parsing).
 
 (* The expected result supplies the element type of polymorphic values such as
    None or nil. Without an expected result, the operand determines a pure type. *)
-Local Ltac2 rec elaborate_return_with operand nested :=
-  let ordinary () :=
-    if StatementOperands.monadic_block () then
-      Control.plus
-        (fun () => apply BlockExecution.give; nested ())
-        (fun _ => apply ActionSequencing.monadicGive; operand ())
-    else (apply BlockExecution.give; operand ()) in
-  lazy_match! goal with
-  | [ |- BlockExecution.Command _ _ (_ ?element) ] =>
-      lazy_match! (Std.eval_hnf element) with
-      | ExceptionHandling.Deferred _ => apply ExceptionHandling.returnFromTry; elaborate_return_with operand nested
-      | ExceptionHandling.CleanupExit =>
-          Control.throw (Invalid_argument (Some (Message.of_string
-            "A finally block cannot return from the enclosing do block.")))
-      | _ => ordinary ()
+Ltac2 Type return_scope := [ PureReturn | MonadicReturn (constr) | CleanupReturn ].
+
+Local Ltac2 rec return_scope_of hypotheses :=
+  match hypotheses with
+  | [] => Control.throw_invalid_argument "Missing return scope."
+  | (_, definition, _) :: earlier =>
+      match definition with
+      | Some value => lazy_match! value with
+        | BlockExecution.monadicBoundary ?result => MonadicReturn result
+        | BlockExecution.blockStart => PureReturn
+        | ExceptionHandling.cleaned => CleanupReturn
+        | _ => return_scope_of earlier
+        end
+      | None => return_scope_of earlier
       end
-  | [ |- _ ] => ordinary ()
+  end.
+
+Local Ltac2 rec deferred_depth result :=
+  let depth application :=
+    lazy_match! application with
+    | _ ?element => lazy_match! (Std.eval_hnf element) with
+      | ExceptionHandling.Deferred ?next => Int.add 1 (deferred_depth next)
+      | _ => 0
+      end
+    | _ => 0
+    end in
+  let direct := depth result in
+  if Int.gt direct 0 then direct else depth (Std.eval_hnf result).
+
+Local Ltac2 elaborate_return_with operand nested initialized :=
+  let monadic () :=
+    first [ apply BlockExecution.give; nested ()
+          | apply ActionSequencing.monadicGive; operand ()
+          | apply ActionSequencing.returnInitializer; initialized () ] in
+  match return_scope_of (List.rev (Control.hyps ())) with
+  | PureReturn => apply BlockExecution.give; operand ()
+  | CleanupReturn => Control.throw_invalid_argument "A finally block cannot return from the enclosing do block."
+  | MonadicReturn expected =>
+    let rec unwrap () := lazy_match! goal with
+      | [ |- BlockExecution.Command _ _ ?result ] =>
+        if Int.gt (deferred_depth result) (deferred_depth expected) then
+          (apply ExceptionHandling.returnFromTry; unwrap ())
+        else monadic ()
+      end in
+    unwrap ()
   end.
 
 Ltac2 elaborate_return operand :=
-  elaborate_return_with operand (fun () => Control.zero Match_failure).
+  let unavailable () := Control.zero Match_failure in
+  elaborate_return_with operand unavailable unavailable.
 
 Ltac2 elaborate_return_operand operand :=
   elaborate_return_with (fun () => StatementOperands.elaborate_operand operand)
-    (fun () => NestedActions.elaborate_operand operand).
+    (fun () => NestedActions.elaborate_operand operand)
+    (fun () => NestedActions.elaborate_initializer operand).
 
 Ltac2 elaborate_empty_return () :=
   elaborate_return (fun () => exact (fun _ => tt)).
@@ -88,7 +126,10 @@ Ltac2 elaborate_fallthrough () :=
   lazy_match! goal with
   | [ |- BlockExecution.Command ?place _ _ ] =>
     lazy_match! (Std.eval_hnf place) with
-    | BlockExecution.Returning => elaborate_empty_return ()
+    | BlockExecution.Returning => match return_scope_of (List.rev (Control.hyps ())) with
+      | CleanupReturn => apply ActionSequencing.monadicGive; exact (fun _ => tt)
+      | _ => elaborate_empty_return ()
+      end
     | BlockExecution.Body _ => exact BlockExecution.finish
     | BlockExecution.Binding _ _ => exact (BlockExecution.yieldValue tt)
     end
@@ -126,7 +167,8 @@ Notation "'let' 'mut' x : T := e ; rest" :=
 Local Notation "'declareLocal' x := e 'in' rest" :=
   (ActionSequencing.declareLocal ltac2:(first
     [ apply ActionSequencing.pureInitializer; StatementOperands.elaborate_operand e
-    | apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand e ])
+    | apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand e
+    | NestedActions.elaborate_initializer e ])
     (fun argument => let x := ActionSequencing.capturedValue argument in rest))
   (at level 200, x name, e at level 200, rest at level 200, only parsing).
 

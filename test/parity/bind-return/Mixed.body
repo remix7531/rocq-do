@@ -1,0 +1,4 @@
+do {
+  let mut x := 1;
+  return (<- supply x) * 10 + (<- do { x := 3; emit x; supply x; }) + x;
+}

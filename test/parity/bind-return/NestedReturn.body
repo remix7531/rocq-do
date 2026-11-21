@@ -1,0 +1,4 @@
+do {
+  let mut x := 1;
+  return x + (<- do { x := 2; if flag then { return 4; }; supply x; });
+}

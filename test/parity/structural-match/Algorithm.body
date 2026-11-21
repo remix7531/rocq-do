@@ -1,0 +1,5 @@
+Id.run do {
+  match xs with
+  | nil => { return 0; }
+  | cons x tail => { return x + sum tail; };
+}

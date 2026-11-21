@@ -1,0 +1,5 @@
+do {
+  let _ := (<- for i in [0:2] do { if flag then { return i; }; emit i; });
+  let _ := (<- unless flag do { return 7; });
+  return 8;
+}

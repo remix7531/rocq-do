@@ -1,0 +1,23 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+open List (nil cons)
+def sum (xs : List Nat) : Nat :=
+@BODY@
+#guard sum [2, 3, 4] == 9
+
+inductive Payload : Bool -> Type where
+  | present (n : Nat) : Payload true
+  | missing : Payload false
+open Payload
+def payload (input : Payload true) : Nat :=
+@Indexed@
+#guard payload (present 7) == 7
+
+inductive Reordered : Bool -> Type where
+  | reorderedMissing : Reordered false
+  | reorderedPresent (n : Nat) : Reordered true
+open Reordered
+def reordered (input : Reordered true) : Nat :=
+@Reordered@
+#guard reordered (reorderedPresent 8) == 8

@@ -1,0 +1,7 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Answer := Option Nat
+def p (action : Option Nat) : Answer :=
+@BODY@
+#guard p (some 2) == some 2 && p none == none

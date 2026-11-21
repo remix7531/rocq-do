@@ -51,3 +51,62 @@ Definition observeBare (_ : bool) : Trace nat :=
 .
 Example observeBareTrue : runState (observeBare true) [] = (1, []) := eq_refl.
 Example observeBareFalse : runState (observeBare false) [] = (1, []) := eq_refl.
+
+Definition observeNested (flag : bool) : Trace nat :=
+@Nested@
+.
+Example observeNestedTrue : runState (observeNested true) [] = (4, []) := eq_refl.
+Example observeNestedFalse : runState (observeNested false) [] = (22, []) := eq_refl.
+
+Definition observeNestedReturn (flag : bool) : Trace nat :=
+@NestedReturn@
+.
+Example observeNestedReturnTrue : runState (observeNestedReturn true) [] = (4, []) := eq_refl.
+Example observeNestedReturnFalse : runState (observeNestedReturn false) [] = (4, []) := eq_refl.
+
+Definition observeNestedIf (flag : bool) : Trace nat :=
+@NestedIf@
+.
+Example observeNestedIfTrue : runState (observeNestedIf true) [] = (1, []) := eq_refl.
+Example observeNestedIfFalse : runState (observeNestedIf false) [] = (15, []) := eq_refl.
+
+Definition positive := Nat.ltb 0.
+Definition witness {b : bool} (_ : b = true) := if b then 1 else 0.
+Definition items (x : nat) := [x].
+Definition memberWitness x {n} (_ : In x (items n)) := x.
+
+Definition observeNestedTrace (flag : bool) : Trace nat :=
+@NestedTrace@
+.
+Example observeNestedTraceTrue : runState (observeNestedTrace true) [] = (2, []) := eq_refl.
+Example observeNestedTraceFalse : runState (observeNestedTrace false) [] = (4, [4]) := eq_refl.
+
+Definition observeMixed (_ : bool) : Trace nat :=
+@Mixed@
+.
+Example observeMixedTrue : runState (observeMixed true) [] = (16, [3]) := eq_refl.
+Example observeMixedFalse : runState (observeMixed false) [] = (16, [3]) := eq_refl.
+
+Definition observeNestedCleanup (flag : bool) : Trace nat :=
+@NestedCleanup@
+.
+Example observeNestedCleanupTrue : runState (observeNestedCleanup true) [] = (1, [9]) := eq_refl.
+Example observeNestedCleanupFalse : runState (observeNestedCleanup false) [] = (5, [9; 5]) := eq_refl.
+
+Definition observeNestedLoops (flag : bool) : Trace nat :=
+@NestedLoops@
+.
+Example observeNestedLoopsTrue : runState (observeNestedLoops true) [] = (0, []) := eq_refl.
+Example observeNestedLoopsFalse : runState (observeNestedLoops false) [] = (7, [0; 1]) := eq_refl.
+
+Definition observeNestedProof (flag : bool) : Trace nat :=
+@NestedProof@
+.
+Example observeNestedProofTrue : runState (observeNestedProof true) [] = (1, []) := eq_refl.
+Example observeNestedProofFalse : runState (observeNestedProof false) [] = (8, [1; 7]) := eq_refl.
+
+Definition observeIndependent (_ : bool) : Trace nat :=
+@Independent@
+.
+Example observeIndependentTrue : runState (observeIndependent true) [] = (4, []) := eq_refl.
+Example observeIndependentFalse : runState (observeIndependent false) [] = (4, []) := eq_refl.

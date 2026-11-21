@@ -34,7 +34,7 @@ Notation "'catch' '|' p => '{' handler '}' more later" :=
    more custom do_cases at level 1, later custom do_later_clauses at level 0, only parsing).
 
 Notation "'finally' '{' body '}'" :=
-  (ExceptionHandling.cleanup body)
+  (ExceptionHandling.cleanupValue (let cleanupScope := ExceptionHandling.cleaned in body))
   (in custom do_try_clauses at level 0, body custom do_statements at level 200, only parsing).
 
 Notation "" := ExceptionHandling.tryWhole (in custom do_try_tail at level 0, only parsing).

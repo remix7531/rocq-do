@@ -55,10 +55,10 @@ Notation "i 'in' xs , j 'in' ys body" :=
    ys custom do_collection at level 0, body custom do_body at level 0, only parsing).
 
 Notation "h : i 'in' xs body" :=
-  (fun rest => FiniteIteration.forMembersWithOperand
-    ltac2:(NestedActions.elaborate_operand_plan (fun flags expected =>
+  (fun rest => FiniteIteration.forMembersWithInitializer
+    ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
       Constr.Pretype.pretype flags expected preterm:($preterm:xs FiniteIteration.listBuilder)))
-    (fun _ _ i h => body) rest)
+    (fun _ i h => body) rest)
   (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
    body custom do_body at level 0, only parsing).
 

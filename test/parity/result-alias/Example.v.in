@@ -1,0 +1,11 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From ExtLib.Data.Monads Require Import OptionMonad.
+From Do Require Import Notation.
+Definition Answer := option nat.
+Definition p (action : option nat) : Answer :=
+@BODY@
+.
+Example ok : p (Some 2) = Some 2 := eq_refl.
+Example failure : p None = None := eq_refl.

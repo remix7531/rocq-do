@@ -9,7 +9,7 @@ Ltac2 block_mode definition :=
   | None => None
   | Some value => lazy_match! value with
     | BlockExecution.blockStart => Some false
-    | BlockExecution.monadicStart => Some true
+    | BlockExecution.monadicBoundary _ => Some true
     | _ => None
     end
   end.
@@ -70,7 +70,9 @@ Ltac2 with_frame elaborate :=
   read_cells frame;
   elaborate ().
 
-Ltac2 elaborate_operand operand := with_frame (fun () => exact $preterm:operand).
+Ltac2 elaborate_operand operand := with_frame (fun () =>
+  Control.refine (fun () => Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+    (Constr.Pretype.expected_oftype (Control.goal ())) operand)).
 
 Notation "'readOperand' e" := (ltac2:(elaborate_operand e))
   (at level 1, e at level 0, only parsing).

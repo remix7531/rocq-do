@@ -77,3 +77,10 @@ private def observeCleanupResult (body : Stacked Nat) :=
 #guard match observeCleanupResult (do abortLower 0; pure 7) with
   | (.error reason, trace) => reason && trace == [0]
   | _ => false
+
+def discardCleanupValue (cleanupAction : Logged Nat) : Logged Nat :=
+@DiscardCleanupValue@
+example : ((discardCleanupValue (do emit 2; pure 98)).run).run [] =
+  (.ok 11, [2]) := rfl
+example : ((discardCleanupValue (do emit 2; throw 13)).run).run [] =
+  (.error 13, [2]) := rfl

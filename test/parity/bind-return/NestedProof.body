@@ -1,0 +1,5 @@
+do {
+  if h : positive (<- if flag then return 1 else supply 2) then { emit (witness h); };
+  for h : x in (items (<- if flag then return 1 else supply 7)) do { emit (memberWitness x h); };
+  return 8;
+}

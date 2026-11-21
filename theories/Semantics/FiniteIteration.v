@@ -142,6 +142,15 @@ Definition forMembersWithOperand {place State Result A} (operand : State -> Oper
         (fun item => body initial values (proj1_sig item) (proj2_sig item)) rest) initial target)).
 Arguments forMembersWithOperand {place State Result A} & operand body rest.
 
+Definition forMembersWithInitializer {place State Result A} (source : Initializer place State Result (list A))
+    (body : forall input x, In x (localValue source input) -> Command Iterating State Result)
+    (rest : Command place State Result) : Command place State Result :=
+  bindInitializer source (fun input =>
+    let xs := localValue source input in
+    let items := members xs xs (incl_refl xs) in
+    forEach (fun _ => items) (fun item => body input (proj1_sig item) (proj2_sig item)) rest).
+Arguments forMembersWithInitializer {place State Result A} & source body rest.
+
 Definition forMembers {place State Result A} (values : State -> list A)
     (body : forall initial x, In x (values initial) -> Command Iterating State Result)
     (rest : Command place State Result) : Command place State Result :=

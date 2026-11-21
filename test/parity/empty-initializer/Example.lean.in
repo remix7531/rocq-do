@@ -1,0 +1,8 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev empty {A : Type} : List A := []
+def total (xs : List Nat) := xs.foldl Nat.add 0
+def p : Nat :=
+@BODY@
+#guard p == 0

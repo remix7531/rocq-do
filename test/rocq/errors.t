@@ -9,3 +9,4 @@ SPDX-License-Identifier: MIT
   $ rejects 'Definition unbounded := do { for i in [0:] do { }; return 0; }.' 'Syntax error'
   $ rejects 'Definition unbounded := do { while true do { }; return 0; }.' 'reference while was not found'
   $ rejects 'Definition unbounded := do { repeat { }; return 0; }.' 'Syntax error'
+  $ rejects 'From ExtLib.Data.Monads Require Import EitherMonad. Definition badCleanup : nat + nat := do { try { return 1; } finally { return 2; }; }.' 'A finally block cannot return from the enclosing do block.'

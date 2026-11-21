@@ -1,0 +1,5 @@
+do {
+  let mut x := 1;
+  let y := (<- do { x := 2; if flag then { return 4; }; supply x; });
+  return 10 * x + y;
+}

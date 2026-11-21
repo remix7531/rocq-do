@@ -1,0 +1,4 @@
+do {
+  let x := 8 + (<- if flag then return 1 else supply 2);
+  return x + 5;
+}

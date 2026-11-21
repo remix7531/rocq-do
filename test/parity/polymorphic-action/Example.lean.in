@@ -1,0 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def p : Option Nat :=
+@BODY@
+#guard p == some 1

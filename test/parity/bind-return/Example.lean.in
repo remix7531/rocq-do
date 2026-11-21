@@ -39,3 +39,53 @@ def observeBare (_ : Bool) : Trace Nat :=
 @Bare@
 #guard Id.run ((observeBare true).run []) == (1, [])
 #guard Id.run ((observeBare false).run []) == (1, [])
+
+def observeNested (flag : Bool) : Trace Nat :=
+@Nested@
+#guard Id.run ((observeNested true).run []) == (4, [])
+#guard Id.run ((observeNested false).run []) == (22, [])
+
+def observeNestedReturn (flag : Bool) : Trace Nat :=
+@NestedReturn@
+#guard Id.run ((observeNestedReturn true).run []) == (4, [])
+#guard Id.run ((observeNestedReturn false).run []) == (4, [])
+
+def observeNestedIf (flag : Bool) : Trace Nat :=
+@NestedIf@
+#guard Id.run ((observeNestedIf true).run []) == (1, [])
+#guard Id.run ((observeNestedIf false).run []) == (15, [])
+
+def positive (n : Nat) : Bool := n > 0
+def witness {b : Bool} (_ : b = true) := if b then 1 else 0
+def items (x : Nat) := [x]
+def memberWitness (x : Nat) {n} (_ : Membership.mem (items n) x) := x
+
+def observeNestedTrace (flag : Bool) : Trace Nat :=
+@NestedTrace@
+#guard Id.run ((observeNestedTrace true).run []) == (2, [])
+#guard Id.run ((observeNestedTrace false).run []) == (4, [4])
+
+def observeMixed (_ : Bool) : Trace Nat :=
+@Mixed@
+#guard Id.run ((observeMixed true).run []) == (16, [3])
+#guard Id.run ((observeMixed false).run []) == (16, [3])
+
+def observeNestedCleanup (flag : Bool) : Trace Nat :=
+@NestedCleanup@
+#guard Id.run ((observeNestedCleanup true).run []) == (1, [9])
+#guard Id.run ((observeNestedCleanup false).run []) == (5, [9, 5])
+
+def observeNestedLoops (flag : Bool) : Trace Nat :=
+@NestedLoops@
+#guard Id.run ((observeNestedLoops true).run []) == (0, [])
+#guard Id.run ((observeNestedLoops false).run []) == (7, [0, 1])
+
+def observeNestedProof (flag : Bool) : Trace Nat :=
+@NestedProof@
+#guard Id.run ((observeNestedProof true).run []) == (1, [])
+#guard Id.run ((observeNestedProof false).run []) == (8, [1, 7])
+
+def observeIndependent (_ : Bool) : Trace Nat :=
+@Independent@
+#guard Id.run ((observeIndependent true).run []) == (4, [])
+#guard Id.run ((observeIndependent false).run []) == (4, [])

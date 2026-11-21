@@ -1,0 +1,5 @@
+do {
+  let x := 2 + (<- try { if flag then { return 1; }; supply 3; } finally { emit 9; });
+  emit x;
+  return x;
+}

@@ -7,7 +7,7 @@
 
 (alias
  (name runtest)
- (deps Scope.vo Extensions.vo))
+ (deps Scope.vo Extensions.vo Elaboration.vo))
 
 (cram
  (deps (glob_files_rec ../../theories/*.vo)))

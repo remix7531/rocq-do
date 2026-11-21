@@ -1,0 +1,3 @@
+Id.run do {
+  match input with | reorderedPresent n => { return n; };
+}

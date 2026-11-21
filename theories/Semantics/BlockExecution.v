@@ -48,6 +48,8 @@ Inductive BlockStart := blockStart.
 
 Inductive MonadicStart := monadicStart.
 
+Definition monadicBoundary (_ : Type) := monadicStart.
+
 Definition run {Result} (body : BlockStart -> Command Returning unit Result) : Result :=
   execute (body blockStart) tt tt.
 

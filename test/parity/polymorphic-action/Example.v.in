@@ -1,0 +1,11 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From ExtLib.Structures Require Import Monad.
+From ExtLib.Data.Monads Require Import OptionMonad.
+From Do Require Import Notation.
+Abbreviation pure := ret.
+Definition p : option nat :=
+@BODY@
+.
+Example ok : p = Some 1 := eq_refl.

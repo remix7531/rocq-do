@@ -102,3 +102,28 @@ Example successful_cleanup_witness : observeCleanupResult (ret 7) =
   (inr (inr (7, Some 7)), [7]) := eq_refl.
 Example failed_cleanup_witness : observeCleanupResult (bind (abortLower 0) (fun _ => ret 7)) =
   (inl true, [0]) := eq_refl.
+
+Definition discardCleanupValue (cleanupAction : Logged nat) : Logged nat :=
+@DiscardCleanupValue@
+.
+Example cleanup_payload_ignored :
+  runState (unEitherT (discardCleanupValue (bind (emit 2) (fun _ => ret 98)))) [] =
+  (inr 11, [2]) := eq_refl.
+Example cleanup_failure_propagates :
+  runState (unEitherT (discardCleanupValue (bind (emit 2) (fun _ => raise 13)))) [] =
+  (inl 13, [2]) := eq_refl.
+
+Example cleanup_marker_is_an_ordinary_result (mark : ExceptionHandling.CleanupExit) :
+  runState (unEitherT (do { return mark; } : Logged ExceptionHandling.CleanupExit)) [] =
+  (inr mark, []) := eq_refl.
+
+Definition DeferredResult := Logged (ExceptionHandling.Deferred (Logged nat)).
+Definition carryDeferred (value : ExceptionHandling.Deferred (Logged nat)) : DeferredResult := do {
+  try {
+    try { return value; } finally { emit 2; };
+  } finally { emit 3; };
+  emit 4;
+  return value;
+}.
+Example carries_deferred_payload value : runState (unEitherT (carryDeferred value)) [] =
+  (inr value, [2; 3]) := eq_refl.

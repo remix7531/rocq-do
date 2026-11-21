@@ -1,0 +1,36 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Do Require Import Notation.
+
+Fixpoint sum (xs : list nat) : nat :=
+@BODY@
+.
+Example sum_list : sum (cons 2 (cons 3 (cons 4 nil))) = 9 := eq_refl.
+
+Inductive Payload : bool -> Type :=
+| present (n : nat) : Payload true
+| missing : Payload false.
+Definition payload (input : Payload true) : nat :=
+@Indexed@
+.
+Example payload_value : payload (present 7) = 7 := eq_refl.
+
+Inductive Reordered : bool -> Type :=
+| reorderedMissing : Reordered false
+| reorderedPresent (n : nat) : Reordered true.
+Definition reordered (input : Reordered true) : nat :=
+@Reordered@
+.
+Example reordered_value : reordered (reorderedPresent 8) = 8 := eq_refl.
+
+Fail Definition misspelled (input : bool) : nat := Id.run do {
+  match input with | treu => { return 1; } | false => { return 2; };
+}.
+Fail Definition redundant (input : option bool) : nat := Id.run do {
+  match input with
+  | Some true => { return 1; }
+  | Some false => { return 2; }
+  | None => { return 3; }
+  | Some _ => { return 4; };
+}.

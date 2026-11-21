@@ -1,0 +1,3 @@
+do {
+  try { return 11; } finally { cleanupAction; };
+}

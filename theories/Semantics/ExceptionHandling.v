@@ -144,12 +144,20 @@ Inductive CleanupExit := cleaned.
 
 (* The finalizer receives the cells at try entry. Its own mutations are
    visible to later cleanup statements and discarded before resumption. *)
+Definition finalizeAtEntry {M} {operations : Monad M} {finalization : MonadFinally M}
+    {place State Result Value} (actionAt : State -> M Value) : Clauses place State M Result :=
+  clauses (fun initial _ action =>
+    bind (finalizeBoth action (fun _ => actionAt initial)) (fun outcomes => ret (fst outcomes))).
+
 Definition cleanup {M} {operations : Monad M} {finalization : MonadFinally M}
     {place State Result} (finalizer : Command (Body Empty_set) State (M CleanupExit))
     : Clauses place State M Result :=
-  clauses (fun initial _ action =>
-    bind (finalizeBoth action (fun _ => execute finalizer initial (fun _ _ => ret cleaned)))
-      (fun outcomes => ret (fst outcomes))).
+  finalizeAtEntry (fun initial => execute finalizer initial (fun _ _ => ret cleaned)).
+
+Definition cleanupValue {M} {operations : Monad M} {finalization : MonadFinally M}
+    {place State Result Value} (finalizer : Command Returning State (M Value))
+    : Clauses place State M Result :=
+  finalizeAtEntry (fun initial => execute finalizer initial tt).
 
 Definition tryThen {M} {operations : Monad M} {place State Result}
     (rest : Command place State (M Result))
@@ -188,6 +196,8 @@ Arguments handleDefault {M default place State Result} & handler later.
 Arguments handleAtEntry {M place State Result} & errorAt errors handler later.
 
 Arguments cleanup {M operations finalization place State Result} & finalizer.
+
+Arguments cleanupValue {M operations finalization place State Result Value} & finalizer.
 
 Arguments tryThen {M operations place State Result} & rest body handlers.
 

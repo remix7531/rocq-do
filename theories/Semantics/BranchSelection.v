@@ -25,6 +25,16 @@ Definition namedConditionWithOperand {place State Result} (operand : State -> Op
     end)).
 Arguments namedConditionWithOperand {place State Result} & operand decision yes no.
 
+Definition namedConditionWithInitializer {place State Result} (source : Initializer place State Result Prop)
+    (decision : forall input, {localValue source input} + {~ localValue source input})
+    (yes : forall input, localValue source input -> Command place State Result)
+    (no : forall input, ~ localValue source input -> Command place State Result) :=
+  bindInitializer source (fun input => match decision input with
+    | left proof => yes input proof
+    | right proof => no input proof
+    end).
+Arguments namedConditionWithInitializer {place State Result} & source decision yes no.
+
 Definition namedCondition {place State Result} (P : State -> Prop)
     (decision : forall cells, {P cells} + {~ P cells})
     (yes : forall cells, P cells -> Command place State Result)
@@ -54,4 +64,9 @@ Module MatchCases.
   Definition choose {A B} (arms : A -> option B) (proof : forall value, present (arms value))
       (value : A) : B := selected (arms value) (proof value).
   Arguments choose {A B} & arms proof value.
+
+  Definition marked {A} (arm : nat) (value : A) := value.
+  Definition compile {A B} (choices : A -> option B)
+      (select : let arms := choices in A -> B) := select.
+  Arguments compile {A B} & choices select.
 End MatchCases.

@@ -1,0 +1,11 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From Do Require Import Notation.
+Abbreviation empty := nil.
+Definition total (xs : list nat) := fold_left Nat.add xs 0.
+Definition p : nat :=
+@BODY@
+.
+Example works : p = 0 := eq_refl.

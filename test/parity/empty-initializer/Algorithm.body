@@ -1,0 +1,1 @@
+Id.run do { let xs := empty; return total xs; }

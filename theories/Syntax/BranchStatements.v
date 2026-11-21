@@ -35,7 +35,7 @@ Notation "e 'then' '{' yes '}' no" :=
    yes custom do_statements at level 200, no custom do_else at level 1, only parsing).
 
 Local Ltac2 elaborate_named_condition operand :=
-  NestedActions.elaborate_operand_plan (fun flags expected =>
+  NestedActions.elaborate_proof_initializer (fun flags expected =>
     Control.plus (fun () =>
       let flag := Constr.Pretype.pretype flags
         (Constr.Pretype.expected_oftype constr:(bool)) operand in
@@ -43,22 +43,21 @@ Local Ltac2 elaborate_named_condition operand :=
     (fun _ => Constr.Pretype.pretype flags expected operand)).
 
 Notation "h : e 'then' '{' yes '}' no" :=
-  (namedConditionWithOperand (ltac2:(elaborate_named_condition e))
+  (namedConditionWithInitializer (ltac2:(elaborate_named_condition e))
     ltac2:(intros; first [ apply Bool.bool_dec | apply propositionDecision; typeclasses_eauto ])
-    (fun _ _ h => yes) (fun _ _ h => no))
+    (fun _ h => yes) (fun _ h => no))
   (in custom do_condition at level 200, h constr at level 99 as name, e constr at level 200,
    yes custom do_statements at level 200, no custom do_else at level 1, only parsing).
 
-(* The true discriminant leaves a fallback even when p is irrefutable. *)
 Notation "'let' p := e 'then' '{' yes '}' no" :=
   (withOperand e
-    (fun value => match true, value with true, p => yes | _, _ => no end))
+    (fun value => match value with p => yes | _ => no end))
   (in custom do_condition at level 200, p pattern at level 200, e constr at level 200,
    yes custom do_statements at level 200, no custom do_else at level 1, only parsing).
 
 Notation "'let' p <- action 'then' '{' yes '}' no" :=
   (BlockExecution.bindBlock action
-    (fun value => match true, value with true, p => yes | _, _ => no end))
+    (fun value => match value with p => yes | _ => no end))
   (in custom do_condition at level 200, p pattern at level 200,
    action custom do_action_operand at level 0, yes custom do_statements at level 200,
    no custom do_else at level 1, only parsing).
@@ -72,16 +71,62 @@ Notation "'unless' e body ; next" :=
   (in custom do_statement at level 200, e constr at level 0, body custom do_body at level 0,
    next custom do_branch_tail at level 0, only parsing).
 
-(* Checking every remaining constructor excludes a match without a result. *)
-Local Ltac cover_cases :=
-  cbv beta iota zeta delta [MatchCases.present MatchCases.firstMatch MatchCases.matched];
-  first [exact I |
-    match goal with
-    | |- context[match ?v with _ => _ end] => is_var v; destruct v; cover_cases
-    end].
+Local Ltac mark_cases arms index :=
+  lazymatch arms with
+  | @MatchCases.firstMatch ?A ?B ?arm ?later =>
+    let rest := mark_cases later (S index) in
+    constr:(@MatchCases.firstMatch A B
+      (fun x => match arm x with
+                | Some v => Some (MatchCases.marked index v)
+                | None => None end) rest)
+  | _ => constr:(arms)
+  end.
 
-Notation "'exhaustive' cases" :=
-  (MatchCases.choose cases ltac2:(ltac1:(intro; cover_cases)))
+Local Ltac compile_cases choices :=
+  let rec select choice :=
+    let reduced := eval cbv beta iota zeta delta [MatchCases.firstMatch MatchCases.matched] in choice in
+    lazymatch reduced with
+    | Some ?result => exact result
+    | None => fail "Nonexhaustive do match."
+    | _ =>
+      match reduced with
+      | context[match ?value with _ => _ end] =>
+        is_var value;
+        let abstraction := eval pattern value in reduced in
+        lazymatch abstraction with ?next _ =>
+          let rec fields :=
+            let field := fresh in intro field;
+            lazymatch type of field with
+            | value = ?constructor => select constr:(next constructor)
+            | _ => fields
+            end in
+          case_eq value; fields
+        end
+      end
+    end in
+  let value := fresh "value" in intro value; select constr:(choices value).
+
+Local Ltac validate_cases arms index result :=
+  lazymatch arms with
+  | @MatchCases.firstMatch _ _ _ ?later =>
+    lazymatch result with
+    | context[MatchCases.marked index _] => validate_cases later (S index) result
+    | _ => let arm := constr:(S index) in fail "Redundant do match alternative" arm
+    end
+  | _ => idtac
+  end.
+
+Local Ltac elaborate_cases :=
+  let arms := fresh "arms" in intro arms;
+  let choices := eval unfold arms in arms in
+  let numbered := mark_cases choices O in
+  let goal := match goal with |- ?goal => goal end in
+  let tree := constr:(ltac:(compile_cases numbered) : goal) in
+  validate_cases choices O tree;
+  let result := eval cbv beta iota zeta delta [MatchCases.marked] in tree in
+  exact result.
+
+Notation "'exhaustive' cases" := (MatchCases.compile cases ltac2:(ltac1:(elaborate_cases)))
   (at level 1, cases at level 0, only parsing).
 
 Notation "" := (fun _ => None) (in custom do_cases at level 0, only parsing).
@@ -92,9 +137,19 @@ Notation "'|' p => '{' arm '}' more" :=
   (in custom do_cases at level 1, p pattern at level 200, arm custom do_statements at level 200,
    more custom do_cases at level 1, only parsing).
 
-Notation "'match' e 'with' cases ; next" :=
-  (next (withOperand e (exhaustive cases)))
-  (in custom do_statement at level 200, e constr at level 200, cases custom do_cases at level 1,
+Notation "'match' e 'with' | p => '{' arm '}' ; next" :=
+  (next (withOperand e (fun value => match value with p => arm end)))
+  (in custom do_statement at level 200, e constr at level 200, p pattern at level 200,
+   arm custom do_statements at level 200, next custom do_branch_tail at level 0, only parsing).
+
+Notation "'match' e 'with' | p => '{' first '}' | q => '{' second '}' more ; next" :=
+  (next (withOperand e (exhaustive (MatchCases.firstMatch
+    (fun value => match true, value with true, p => MatchCases.matched first | _, _ => None end)
+    (MatchCases.firstMatch
+      (fun value => match true, value with true, q => MatchCases.matched second | _, _ => None end) more)))))
+  (in custom do_statement at level 200, e constr at level 200, p pattern at level 200,
+   q pattern at level 200, first custom do_statements at level 200,
+   second custom do_statements at level 200, more custom do_cases at level 1,
    next custom do_branch_tail at level 0, only parsing).
 
 Notation "'|' p , q => '{' arm '}' more" :=

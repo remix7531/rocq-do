@@ -55,6 +55,25 @@ Definition actionInitializer {M} {operations : Monad M} {place State Result Valu
     (action : State -> M Value) : Initializer place State (M Result) Value :=
   {| LocalInput := Value; localValue := fun v => v; bindInitializer := bindLocal action |}.
 
+Definition bindBlockInitializer {place State Result A Value}
+    (body : State -> Command (Binding (jumpType place) A) State Result)
+    (later : A -> Initializer place State Result Value) : Initializer place State Result Value :=
+  {| LocalInput := {a : A & LocalInput _ _ _ _ (later a)};
+     localValue := fun values => localValue (later (projT1 values)) (projT2 values);
+     bindInitializer := fun rest =>
+       bindBlock (command (fun cells => execute (body cells) cells)) (fun a =>
+         bindInitializer (later a) (fun input => rest (existT _ a input))) |}.
+
+Definition withInitializer {place State Result Value} (source : Initializer place State Result Value)
+    (rest : Value -> Command place State Result) :=
+  bindInitializer source (fun input => rest (localValue source input)).
+Arguments withInitializer {place State Result Value} & source rest.
+
+Definition returnInitializer {M} {operations : Monad M} {place State Result}
+    (source : Initializer place State (M Result) Result) : Command place State (M Result) :=
+  withInitializer source (fun value => monadicGive (fun _ => value)).
+Arguments returnInitializer {M operations place State Result} & source.
+
 Record LocalArgument {place State Result Value} (source : Initializer place State Result Value) :=
   captured { capturedInput : LocalInput _ _ _ _ source }.
 Arguments captured {place State Result Value source} _.
@@ -66,13 +85,6 @@ Definition declareLocal {place State Result Value} (source : Initializer place S
     (rest : LocalArgument source -> Command place State Result) :=
   bindInitializer source (fun input => rest (captured input)).
 Arguments declareLocal {place State Result Value} & source rest.
-
-Definition bindOperand {M} {operations : Monad M} {Result Value A}
-    (action : M A) (rest : A -> OperandPlan (M Result) Value) : OperandPlan (M Result) Value :=
-  {| OperandBindings := {value : A & OperandBindings (rest value)};
-     operandValue := fun values => operandValue (rest (projT1 values)) (projT2 values);
-     runOperand := fun next => bind action (fun value =>
-       runOperand (rest value) (fun values => next (existT _ value values))) |}.
 
 (* The address fixes the operand type before polymorphic values such as nil
    are elaborated. The binding may evaluate nested actions before the write. *)
@@ -116,6 +128,11 @@ Arguments bindMutable {M operations place State Value Result} & action body.
 Arguments bindAssign {M operations place Tail Value State Result} & location action {slot} rest.
 Arguments sequence {M operations place State Result} & action rest.
 Arguments terminal {M operations State Result place} & _.
+
+Definition initializedTerminal {M} {operations : Monad M} {State Result place}
+    (source : Initializer place State (M Result) (M (TerminalValue place Result))) :=
+  withInitializer source (fun action => terminal (fun _ => action)).
+Arguments initializedTerminal {M operations State Result place} & source.
 
 Inductive StatementAction (place : Place) (State : Type) (M : Type -> Type) (Result Value : Type) :=
 | ordinary (action : State -> M Value)
