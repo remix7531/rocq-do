@@ -21,6 +21,22 @@ Example leaf : node 3 0 = 3. Proof. vm_compute. reflexivity. Qed.
 Example branch : node 3 1 = 31. Proof. vm_compute. reflexivity. Qed.
 Example height_two : node 3 2 = 264. Proof. vm_compute. reflexivity. Qed.
 
+Theorem node_unfold index height : node index height =
+  if N.eqb height 0 then index
+  else height + index + node (2 * index) (height - 1) + 3 * node (2 * index + 1) (height - 1).
+Proof.
+  unfold node at 1. unfold node_func at 1. rewrite fix_sub_eq.
+  - cbn [projT1 projT2].
+    destruct (BranchSelection.propositionDecision (height = 0)) as [zero|positive].
+    + subst. reflexivity.
+    + rewrite (proj2 (N.eqb_neq height 0) positive). reflexivity.
+  - intros [i h] f g equivalent. cbn [projT1 projT2].
+    destruct (BranchSelection.propositionDecision (h = 0)).
+    + reflexivity.
+    + repeat rewrite equivalent. reflexivity.
+Qed.
+Print Assumptions node_unfold.
+
 Fail Program Fixpoint nondecreasing (index height : N) {measure (N.to_nat height)} : N :=
   Id.run do {
     if isLeaf : height = 0 then {

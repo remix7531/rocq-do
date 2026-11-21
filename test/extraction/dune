@@ -1,0 +1,23 @@
+; SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+; SPDX-License-Identifier: MIT
+
+(rocq.extraction
+ (prelude Export)
+ (extracted_files algorithms.ml algorithms.mli)
+ (theories Do Stdlib Ltac2 ExtLib ParitySum Poly1305Parity))
+
+(executable
+ (name check_extraction)
+ (modules algorithms check_extraction)
+ (flags :standard -w -a))
+
+(rule
+ (alias runtest-rocq)
+ (action
+  (progn
+   (run awk "/Obj[.]magic|type .*command|type .*slot|let (runWith|declareLocal|assignWith) / { print; exit 1 }" %{dep:algorithms.ml})
+   (run %{exe:check_extraction.exe} %{dep:vectors.tsv}))))
+
+(alias
+ (name runtest)
+ (deps (alias runtest-rocq)))

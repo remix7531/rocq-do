@@ -202,3 +202,47 @@ Arguments cleanupValue {M operations finalization place State Result Value} & fi
 Arguments tryThen {M operations place State Result} & rest body handlers.
 
 Arguments tryWhole {M operations place State Result} & _ _.
+
+Theorem finalize_eitherT_state {E S A B : Type}
+    (body : eitherT E (state S) A) (finalizer : option A -> eitherT E (state S) B) (initial : S) :
+  runState (unEitherT (finalizeBoth body finalizer)) initial =
+    let '(outcome, updated) := runState (unEitherT body) initial in
+    let witness := match outcome with inl _ => None | inr a => Some a end in
+    let '(cleanupOutcome, final) := runState (unEitherT (finalizer witness)) updated in
+    (combineOutcomes outcome cleanupOutcome, final).
+Proof.
+  destruct body as [[action]]. cbn.
+  destruct (action initial) as [[error|a] updated]; cbn.
+  - destruct (unEitherT (finalizer None)) as [finish]. cbn.
+    destruct (finish updated) as [outcome final]. reflexivity.
+  - destruct (unEitherT (finalizer (Some a))) as [finish]. cbn.
+    destruct (finish updated) as [outcome final]. reflexivity.
+Qed.
+
+Theorem cleanup_before_loop_exit {E State Answer Value : Type}
+    (rest : Command Iterating State (E + Answer))
+    (finalizer : Command Returning State (E + Value))
+    (initial : State) (jump : LoopExit) (target : option LoopExit -> State -> E + Answer) :
+  execute (tryThen rest (match jump with Break => breakLoop | Continue => continueLoop end)
+    (cleanupValue finalizer)) initial target =
+    match execute finalizer initial tt with
+    | inl error => inl error
+    | inr _ => target (Some jump) initial
+    end.
+Proof.
+  destruct jump; cbn; destruct (execute finalizer initial tt); reflexivity.
+Qed.
+
+Theorem cleanup_after_return {E State Answer Value : Type} {place}
+    (rest : Command place State (E + Answer)) (value : State -> Answer)
+    (finalizer : Command Returning State (E + Value))
+    (initial : State) (target : Targets place State (E + Answer)) :
+  execute (tryThen rest (returnFromTry (give (fun cells => inr (value cells))))
+    (cleanupValue finalizer)) initial target =
+    match execute finalizer initial tt with
+    | inl error => inl error
+    | inr _ => inr (value initial)
+    end.
+Proof.
+  cbn. destruct (execute finalizer initial tt); reflexivity.
+Qed.

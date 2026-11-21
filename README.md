@@ -96,7 +96,7 @@ Finite range bounds and strides use Rocq `nat`, including inside a block computi
 
 For recursion on tree height, the shared body can test `height = 0` and visit both children at `height - 1`. Rocq uses a `Decidable` instance for the named condition, a `Program Fixpoint` with measure `N.to_nat height`, and a local `descend` notation carrying the decrease proof. Lean supplies its own `descend` macro, `termination_by height` and `decreasing_by all_goals omega`. [Shared traversal](test/parity/tree-recursion/Algorithm.body), [Rocq declaration](test/parity/tree-recursion/Example.v.in), [Lean declaration](test/parity/tree-recursion/Example.lean.in)
 
-The executable definitions live under `Do.Semantics`. For a range loop whose body always falls through, `FiniteIteration.countFrom_fold` gives an equation with `List.fold_left`. The sum fixture proves its specification and checks its kernel assumptions. Rocq extraction accepts the resulting Gallina definitions. [Sum proof](test/parity/sum/Example.v.in)
+The executable definitions live under `Do.Semantics`. For a range loop whose body always falls through, `FiniteIteration.countFrom_fold` gives an equation with `List.fold_left`. In `ExceptionHandling`, `cleanup_before_loop_exit` and `cleanup_after_return` describe protected exits for the sum monad. The equation `finalize_eitherT_state` describes the finalizer argument, final state and error precedence for arbitrary actions. The sum fixture proves its specification and checks its kernel assumptions. Rocq extraction accepts the resulting Gallina definitions. [Sum proof](test/parity/sum/Example.v.in) [Cleanup equations](theories/Semantics/ExceptionHandling.v)
 
 ## Extending the notation in Rocq
 

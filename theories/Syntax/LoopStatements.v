@@ -2,7 +2,7 @@
    SPDX-License-Identifier: MIT *)
 
 From Do.Syntax Require Import Blocks StatementOperands.
-From Do.Semantics Require FiniteIteration.
+From Do.Semantics Require Import FiniteIteration.
 From Stdlib Require Import List PeanoNat.
 From Ltac2 Require Import Ltac2.
 
@@ -10,16 +10,6 @@ From Ltac2 Require Import Ltac2.
    Natural number scopes on range endpoints are independent of the caller's
    arithmetic scope. *)
 Declare Custom Entry do_collection.
-
-Local Definition listSource {A} (xs : list A) {F} (builder : FiniteIteration.CollectionBuilder F) :=
-  FiniteIteration.buildList _ builder xs.
-
-Local Definition rangeSource (first past : nat) {F} (builder : FiniteIteration.CollectionBuilder F) :=
-  FiniteIteration.buildInterval _ builder first past.
-
-Local Definition steppedSource (first past stride : nat) (positive : 0 < stride)
-    {F} (builder : FiniteIteration.CollectionBuilder F) :=
-  FiniteIteration.buildStepped _ builder first past stride positive.
 
 Notation "xs" := (listSource xs) (in custom do_collection at level 0, xs constr at level 0, only parsing).
 
@@ -50,7 +40,7 @@ Notation "i 'in' xs body" :=
 Notation "i 'in' xs , j 'in' ys body" :=
   (fun rest => withOperand (FiniteIteration.zipRightFirst (ys FiniteIteration.cursorBuilder)
       (xs FiniteIteration.cursorBuilder)) (fun items => FiniteIteration.forCursor items
-     (fun pair => let (i, j) := pair in body) rest))
+     (fun pair => let i := fst pair in let j := snd pair in body) rest))
   (in custom do_loop at level 0, i name, j name, xs custom do_collection at level 0,
    ys custom do_collection at level 0, body custom do_body at level 0, only parsing).
 

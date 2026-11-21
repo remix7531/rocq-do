@@ -118,6 +118,16 @@ Definition cursorBuilder : CollectionBuilder Cursor :=
   {| buildList := @listCursor; buildInterval := fun first past => countFrom (past - first) first;
      buildStepped := fun first past stride _ => strideFrom (past - first) first past stride |}.
 
+Definition listSource {A} (xs : list A) {F} (builder : CollectionBuilder F) :=
+  buildList _ builder xs.
+
+Definition rangeSource (first past : nat) {F} (builder : CollectionBuilder F) :=
+  buildInterval _ builder first past.
+
+Definition steppedSource (first past stride : nat) (positive : 0 < stride)
+    {F} (builder : CollectionBuilder F) :=
+  buildStepped _ builder first past stride positive.
+
 (* The witness refers to the collection evaluated at loop entry. Updates to a
    local used in that expression cannot change which collection it belongs to. *)
 Local Fixpoint members {A} (whole remaining : list A) :

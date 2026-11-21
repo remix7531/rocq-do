@@ -2,6 +2,7 @@
    SPDX-License-Identifier: MIT *)
 
 From Do.Semantics Require Export (hints) BlockExecution ActionSequencing.
+From Do.Semantics Require FiniteIteration BranchSelection.
 From Ltac2 Require Import Ltac2.
 From Do.Syntax Require Import StatementOperands.
 From Do.Syntax Require Export (notations) NestedActions.
@@ -42,8 +43,57 @@ Ltac2 elaborate_block start body :=
   exact (BlockExecution.runMonadic $preterm:start
     (fun _ : BlockExecution.MonadicStart => let boundary := BlockExecution.monadicBoundary $expected in $preterm:body)).
 
+Local Definition atCurrentTarget {place State Result}
+    (body : (BlockExecution.Command place State Result -> Result) -> Result) :
+    BlockExecution.Command place State Result :=
+  BlockExecution.command (fun cells target => body (fun next => BlockExecution.execute next cells target)).
+Arguments atCurrentTarget {place State Result} & body.
+
+(* Specialize the frontend operations to their inferred state and result types.
+   The user's functions and the structural iteration remain available to rewrite. *)
+Local Ltac2 rec keep_source_lets term :=
+  match Constr.Unsafe.kind term with
+  | Constr.Unsafe.LetIn _ value body =>
+      lazy_match! value with
+      | @ActionSequencing.capturedValue _ _ _ _ _ _ => Constr.Unsafe.map keep_source_lets term
+      | _ => keep_source_lets (Constr.Unsafe.substnl [value] 0 body)
+      end
+  | _ => Constr.Unsafe.map keep_source_lets term
+  end.
+
+Local Ltac2 rec specialize_command term :=
+  let reduced := eval cbv beta iota delta [
+    atCurrentTarget BlockExecution.runWith BlockExecution.run BlockExecution.execute BlockExecution.Targets
+    BlockExecution.pureLet BlockExecution.give BlockExecution.allocate BlockExecution.assign
+    BlockExecution.finish BlockExecution.breakLoop BlockExecution.continueLoop
+    BlockExecution.leaveScope BlockExecution.followBranch BlockExecution.branchTargets
+    BlockExecution.branchPlace BlockExecution.jumpType BlockExecution.Iterating
+    ActionSequencing.withBinding ActionSequencing.assignWith ActionSequencing.declareLocal
+    ActionSequencing.pureInitializer ActionSequencing.bindInitializer ActionSequencing.withInitializer
+    ActionSequencing.capturedInput ActionSequencing.localValue
+    ActionSequencing.pureOperand ActionSequencing.runOperand ActionSequencing.operandValue
+    LocalState.read LocalState.load LocalState.store LocalState.earlierSlot LocalState.newestSlot
+    FiniteIteration.loopThen FiniteIteration.forCursor FiniteIteration.forEach
+    FiniteIteration.buildList FiniteIteration.buildStepped FiniteIteration.buildInterval
+    FiniteIteration.listSource FiniteIteration.rangeSource FiniteIteration.steppedSource
+    FiniteIteration.cursorBuilder BranchSelection.wholeBranch BranchSelection.namedConditionWithOperand
+    BranchSelection.namedConditionWithInitializer
+    fst snd
+  ] in $term in
+  let ready := keep_source_lets reduced in
+  if Constr.equal ready reduced then
+    eval cbv beta iota delta [ActionSequencing.capturedValue ActionSequencing.capturedInput
+      ActionSequencing.localValue] in $ready
+  else specialize_command ready.
+
+Local Ltac2 specialize_pure start body := Control.refine (fun () =>
+  specialize_command (Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+    (Constr.Pretype.expected_oftype (Control.goal ())) preterm:(
+      BlockExecution.runWith $preterm:start (fun _ : BlockExecution.BlockStart =>
+        let boundary := BlockExecution.blockStart in $preterm:body)))).
+
 Notation "'Id.run' 'do' '{' start body '}'" :=
-  (BlockExecution.runWith start (fun _ : BlockExecution.BlockStart => let boundary := BlockExecution.blockStart in body))
+  (ltac2:(specialize_pure start body))
   (at level 0, start custom do_start at level 0, body custom do_statements at level 200,
    only parsing).
 
@@ -169,7 +219,8 @@ Local Notation "'declareLocal' x := e 'in' rest" :=
     [ apply ActionSequencing.pureInitializer; StatementOperands.elaborate_operand e
     | apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand e
     | NestedActions.elaborate_initializer e ])
-    (fun argument => let x := ActionSequencing.capturedValue argument in rest))
+    (fun argument => atCurrentTarget (fun resume =>
+      let x := ActionSequencing.capturedValue argument in resume rest)))
   (at level 200, x name, e at level 200, rest at level 200, only parsing).
 
 Notation "'let' x := e ; rest" :=
