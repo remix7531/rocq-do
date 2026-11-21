@@ -1,0 +1,111 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Do.Semantics Require Export LocalState.
+
+Module Id.
+  Definition run {A : Type} (value : A) := value.
+  Arguments run {A} & value.
+End Id.
+
+Inductive LoopExit := Break | Continue.
+Inductive Place := Returning | Body (Jump : Type).
+Definition Iterating := Body LoopExit.
+
+(* A block must produce its result. A statement body can also fall through
+   with its updated cells, or jump to an enclosing loop when one exists. *)
+Definition Targets (place : Place) (State Result : Type) : Type :=
+  match place with
+  | Returning => unit
+  | Body Jump => option Jump -> State -> Result
+  end.
+
+Record Command (place : Place) (State Result : Type) := command {
+  execute : State -> Targets place State Result -> Result
+}.
+Arguments command {place State Result} & execute.
+Arguments execute {place State Result} _ _ _.
+
+Record ForwardScope (place : Place) (State Result : Type) := forwardScope {
+  forwardCells : State;
+  forwardTargets : Targets place State Result
+}.
+Arguments forwardScope {place State Result} _ _.
+
+Definition invokeForwarded {place State Result} (scope : ForwardScope place State Result)
+    (body : Command place State Result) :=
+  execute body (forwardCells _ _ _ scope) (forwardTargets _ _ _ scope).
+Arguments invokeForwarded {place State Result} & scope body.
+
+Definition forwardApplication {place State Result}
+    (application : ForwardScope place State Result -> Result) : Command place State Result :=
+  command (fun initial target => application (forwardScope initial target)).
+Arguments forwardApplication {place State Result} & application.
+
+(* Operand elaboration reads only addresses introduced inside this block. *)
+Inductive BlockStart := blockStart.
+
+Definition run {Result} (body : BlockStart -> Command Returning unit Result) : Result :=
+  execute (body blockStart) tt tt.
+
+Definition finish {Jump State Result} : Command (Body Jump) State Result :=
+  command (fun cells target => target None cells).
+
+Definition breakLoop {State Result} : Command Iterating State Result :=
+  command (fun cells target => target (Some Break) cells).
+
+Definition continueLoop {State Result} : Command Iterating State Result :=
+  command (fun cells target => target (Some Continue) cells).
+
+Definition give {place State Result} (value : State -> Result)
+    : Command place State Result := command (fun cells _ => value cells).
+
+Definition pureLet {place State Value Result} (value : State -> Value)
+    (rest : Value -> Command place State Result) : Command place State Result :=
+  command (fun cells => execute (rest (value cells)) cells).
+
+Definition leaveScope {Value State Result} (place : Place) :
+    Targets place State Result -> Targets place (Value * State) Result :=
+  match place with
+  | Returning => fun _ => tt
+  | Body _ => fun target jump cells => target jump (snd cells)
+  end.
+
+Definition allocate {place State Value Result} (initial : State -> Value)
+    (body : forall cell : Address State Value, Writable cell -> Command place (Value * State) Result)
+    : Command place State Result :=
+  command (fun cells target =>
+    let cell := address State Value in
+    execute (body cell (writable cell)) (initial cells, cells)
+      (@leaveScope Value State Result place target)).
+
+Definition assign {place Tail Value State Result} (_ : Address Tail Value)
+    (value : State -> Value) {slot : Slot Tail Value State}
+    (rest : Command place State Result) : Command place State Result :=
+  command (fun cells => execute rest (@store _ _ _ slot (value cells) cells)).
+
+Definition branchPlace (place : Place) :=
+  match place with Returning => Body Empty_set | Body Jump => Body Jump end.
+
+Definition branchTargets {State Result} (place : Place) :
+    (State -> Result) -> Targets place State Result -> Targets (branchPlace place) State Result :=
+  match place with
+  | Returning => fun rest _ jump cells =>
+      match jump with None => rest cells | Some impossible => match impossible with end end
+  | Body _ => fun rest target jump cells =>
+      match jump with None => rest cells | Some _ => target jump cells end
+  end.
+
+Definition followBranch {place State Result} (rest : Command place State Result)
+    (body : Command (branchPlace place) State Result) : Command place State Result :=
+  command (fun cells target => execute body cells
+    (branchTargets place (fun updated => execute rest updated target) target)).
+
+(* Resolve the surrounding state and result type before elaborating operands.
+   This lets an operand use the current cells and the expected Gallina type. *)
+Arguments run {Result} & body.
+Arguments give {place State Result} & value.
+Arguments pureLet {place State Value Result} & value rest.
+Arguments allocate {place State Value Result} & initial body.
+Arguments assign {place Tail Value State Result} & _ value {slot} rest.
+Arguments followBranch {place State Result} & rest body.

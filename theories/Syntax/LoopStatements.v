@@ -1,0 +1,51 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Do.Syntax Require Import Blocks StatementOperands.
+From Do.Semantics Require FiniteIteration.
+From Stdlib Require Import List PeanoNat.
+
+(* Collection expressions are evaluated once, before the first iteration.
+   Natural number scopes on range endpoints are independent of the caller's
+   arithmetic scope. *)
+Declare Custom Entry do_collection.
+
+Notation "xs" := xs (in custom do_collection at level 0, xs constr at level 0, only parsing).
+
+Notation "[ a : b ]" := (FiniteIteration.interval a%nat b%nat)
+  (in custom do_collection at level 0, a constr at level 99, b constr at level 99, only parsing).
+
+Notation "[ : b ]" := (FiniteIteration.interval 0 b%nat)
+  (in custom do_collection at level 0, b constr at level 99, only parsing).
+
+Notation "[ a : b : s ]" := (FiniteIteration.stepped a%nat b%nat s%nat ltac:(apply Nat.lt_0_succ))
+  (in custom do_collection at level 0, a constr at level 99, b constr at level 99,
+   s constr at level 200, only parsing).
+
+Notation "[ : b : s ]" := (FiniteIteration.stepped 0 b%nat s%nat ltac:(apply Nat.lt_0_succ))
+  (in custom do_collection at level 0, b constr at level 99, s constr at level 200, only parsing).
+
+Declare Custom Entry do_loop.
+
+(* A name at the beginning of a notation requires level zero. *)
+Local Set Warnings "-level-0-notation-not-closed".
+
+Notation "i 'in' xs body" :=
+  (fun rest => withOperand xs (fun items => FiniteIteration.forEach (fun _ => items) (fun i => body) rest))
+  (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
+   body custom do_body at level 0, only parsing).
+
+Notation "i 'in' xs , j 'in' ys body" :=
+  (fun rest => withOperand (List.combine xs ys) (fun items => FiniteIteration.forEach (fun _ => items)
+     (fun pair => let (i, j) := pair in body) rest))
+  (in custom do_loop at level 0, i name, j name, xs custom do_collection at level 0,
+   ys custom do_collection at level 0, body custom do_body at level 0, only parsing).
+
+Notation "h : i 'in' xs body" :=
+  (fun rest => FiniteIteration.forMembers (readOperand xs) (fun _ i h => body) rest)
+  (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
+   body custom do_body at level 0, only parsing).
+
+Notation "'for' loop ; rest" := (FiniteIteration.loopThen loop rest)
+  (in custom do_statement at level 200, loop custom do_loop at level 0,
+   rest custom do_statements at level 200, only parsing).

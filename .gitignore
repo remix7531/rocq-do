@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+# SPDX-License-Identifier: MIT
+
+*.vo
+*.vok
+*.vos
+*.glob
+.*.aux
+.lia.cache
+/_build/

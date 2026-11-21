@@ -1,0 +1,9 @@
+; SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+; SPDX-License-Identifier: MIT
+
+(include_subdirs qualified)
+
+(rocq.theory
+ (name Do)
+ (package rocq-do)
+ (theories Stdlib Ltac2 ExtLib))

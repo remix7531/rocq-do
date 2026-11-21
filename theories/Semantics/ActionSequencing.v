@@ -1,0 +1,90 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From ExtLib.Structures Require Import Monad.
+From ExtLib.Data.Monads Require OptionMonad.
+From Do.Semantics Require Import BlockExecution.
+From Do.Semantics Require ExceptionHandling.
+
+Definition monadicGive {M} {operations : Monad M} {place State Value}
+    (value : State -> Value) : Command place State (M Value) :=
+  BlockExecution.give (fun cells => ret (value cells)).
+
+Definition bindLocal {M} {operations : Monad M} {place State Value Result}
+    (action : State -> M Value) (rest : Value -> Command place State (M Result))
+    : Command place State (M Result) :=
+  command (fun cells target => bind (action cells) (fun value => execute (rest value) cells target)).
+
+Definition withBinding {place State Value Result}
+    (binding : (Value -> Command place State Result) -> Command place State Result)
+    (rest : Value -> Command place State Result) : Command place State Result :=
+  binding rest.
+Arguments withBinding {place State Value Result} & binding rest.
+
+(* The address fixes the operand type before polymorphic values such as nil
+   are elaborated. The binding may evaluate nested actions before the write. *)
+Definition assignWith {place Tail Value State Result}
+    (location : Address Tail Value) {slot : Slot Tail Value State}
+    (binding : (Value -> Command place State Result) -> Command place State Result)
+    (rest : Command place State Result) : Command place State Result :=
+  binding (fun value => @assign _ _ _ _ _ location (fun _ => value) slot rest).
+Arguments assignWith {place Tail Value State Result} & location {slot} binding rest.
+
+Definition bindMutable {M} {operations : Monad M} {place State Value Result}
+    (action : State -> M Value)
+    (body : forall cell : Address State Value, Writable cell -> Command place (Value * State) (M Result))
+    : Command place State (M Result) :=
+  bindLocal action (fun value => allocate (fun _ => value) body).
+
+Definition bindAssign {M} {operations : Monad M} {place Tail Value State Result}
+    (location : Address Tail Value) (action : State -> M Value) {slot : Slot Tail Value State}
+    (rest : Command place State (M Result)) : Command place State (M Result) :=
+  bindLocal action (fun value => @assign _ _ _ _ _ location (fun _ => value) slot rest).
+
+Definition sequence {M} {operations : Monad M} {place State Result}
+    (action : State -> M unit) (rest : Command place State (M Result))
+    : Command place State (M Result) :=
+  bindLocal action (fun _ => rest).
+
+Definition TerminalValue (place : Place) (Result : Type) : Type :=
+  match place with Returning => Result | Body _ => unit end.
+
+Definition terminal {M} {operations : Monad M} {State Result} {place : Place} :
+    (State -> M (TerminalValue place Result)) -> Command place State (M Result) :=
+  match place as p return (State -> M (TerminalValue p Result)) -> Command p State (M Result) with
+  | Returning => fun action => BlockExecution.give action
+  | Body _ => fun action => sequence action finish
+  end.
+
+Arguments monadicGive {M operations place State Value} & value.
+Arguments bindLocal {M operations place State Value Result} & action rest.
+Arguments bindMutable {M operations place State Value Result} & action body.
+Arguments bindAssign {M operations place Tail Value State Result} & location action {slot} rest.
+Arguments sequence {M operations place State Result} & action rest.
+Arguments terminal {M operations State Result place} & _.
+
+Inductive StatementAction (place : Place) (State : Type) (M : Type -> Type) (Result Value : Type) :=
+| ordinary (action : State -> M Value)
+| forwarded (body : Command place State (M Result)).
+
+Arguments ordinary {place State M Result Value} & action.
+Arguments forwarded {place State M Result Value} & body.
+
+Definition actionThen {M} {operations : Monad M} {place State Result}
+    (rest : Command place State (M Result))
+    (statement : StatementAction (branchPlace place) State M (ExceptionHandling.Deferred (M Result)) unit)
+    : Command place State (M Result) :=
+  match statement with
+  | ordinary action => sequence action rest
+  | forwarded body => ExceptionHandling.tryThen rest body ExceptionHandling.done
+  end.
+Arguments actionThen {M operations place State Result} & rest statement.
+
+Definition actionWhole {M} {operations : Monad M} {place State Result}
+    (statement : StatementAction place State M (ExceptionHandling.WholeResult place M Result) (TerminalValue place Result))
+    : Command place State (M Result) :=
+  match statement with
+  | ordinary action => terminal action
+  | forwarded body => ExceptionHandling.tryWhole body ExceptionHandling.done
+  end.
+Arguments actionWhole {M operations place State Result} & statement.

@@ -1,0 +1,60 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Do.Semantics Require BlockExecution.
+From Ltac2 Require Import Ltac2.
+
+(* Addresses from an enclosing block or Gallina parameter belong to a different store. *)
+Local Ltac2 rec block_addresses hypotheses addresses :=
+  match hypotheses with
+  | [] => Control.throw (Invalid_argument (Some (Message.of_string "Missing do block scope.")))
+  | hypothesis :: earlier =>
+      let (_, _, ty) := hypothesis in
+      lazy_match! ty with
+      | BlockExecution.BlockStart => addresses
+      | LocalState.Writable ?cell =>
+          match Constr.Unsafe.kind cell with
+          | Constr.Unsafe.Var name => block_addresses earlier (name :: addresses)
+          | _ => block_addresses earlier addresses
+          end
+      | _ => block_addresses earlier addresses
+      end
+  end.
+
+(* Keep the address under a fresh name and give the source name to its loaded value. *)
+Local Ltac2 read_local frame name :=
+  let saved := Fresh.in_goal @location in
+  Std.rename [(name, saved)];
+  let address := Control.hyp saved in
+  let value := constr:(LocalState.read $address $frame) in
+  Std.pose (Some name) value.
+
+Ltac2 read_cells frame :=
+  let addresses := block_addresses (List.rev (Control.hyps ())) [] in
+  List.iter (read_local frame) addresses.
+
+Ltac2 with_frame elaborate :=
+  let name := Fresh.in_goal @frame in
+  Std.intro (Some name) None;
+  let frame := Control.hyp name in
+  read_cells frame;
+  elaborate ().
+
+Ltac2 elaborate_operand operand := with_frame (fun () => exact $preterm:operand).
+
+Notation "'readOperand' e" := (ltac2:(elaborate_operand e))
+  (at level 1, e at level 0, only parsing).
+
+(* Reassignment needs the address itself and must never evaluate its left side. *)
+Local Ltac2 local_address operand :=
+  let value := Constr.pretype operand in
+  match Constr.Unsafe.kind value with
+  | Constr.Unsafe.Var name =>
+      if List.mem Ident.equal name (block_addresses (List.rev (Control.hyps ())) []) then
+        exact $value
+      else Control.throw (Invalid_argument (Some (Message.of_string "Assignment needs a mutable local in this block.")))
+  | _ => Control.throw (Invalid_argument (Some (Message.of_string "Assignment needs a local name.")))
+  end.
+
+Notation "'localAddress' x" := (ltac2:(local_address x))
+  (at level 1, x at level 0, only parsing).
