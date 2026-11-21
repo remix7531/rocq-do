@@ -105,42 +105,44 @@ Notation "'let' ( p ) := e | fallback ; rest" :=
 
 (* The declaration name and the constructor share the same grammar prefix.
    Generate a kernel match after resolving that name against the scrutinee. *)
-Local Ltac constructor_case :=
-  let target := fresh in intro target;
-  let value := fresh in intro value;
-  let success := fresh in intro success;
-  let failure := fresh in intro failure;
-  let head := eval unfold target in target in
-  let rec check_constructor application :=
-    lazymatch application with
-    | ?prefix _ => check_constructor prefix
-    | _ => tryif is_constructor application then idtac else fail 1 "Expected a constructor in let pattern."
-    end in
-  check_constructor head;
-  let valueType := type of value in
-  let resultType := type of failure in
-  let rec replaceResult arguments result :=
-    lazymatch arguments with
-    | ?field -> ?rest =>
-      let remaining := replaceResult rest result in constr:(field -> remaining)
-    | _ => constr:(result)
-    end in
-  let constructorType := type of head in
-  let expectedType := replaceResult constructorType valueType in unify constructorType expectedType;
-  let arm := replaceResult constructorType resultType in
-  let armType := type of success in unify arm armType;
-  let rec applyFields term :=
-    lazymatch term with
-    | head => constr:(success)
-    | ?prefix ?field => let partial := applyFields prefix in constr:(partial field)
-    end in
-  let tag := fresh in destruct value eqn:tag;
-  lazymatch type of tag with _ = ?term =>
-    first [let selected := applyFields term in exact selected | exact failure]
+Local Ltac2 introduce_named hint :=
+  let name := Fresh.in_goal hint in Std.intro (Some name) None; name.
+
+Local Ltac2 rec with_result arguments result :=
+  lazy_match! arguments with
+  | ?field -> ?rest =>
+    let remaining := with_result rest result in constr:($field -> $remaining)
+  | _ => result
   end.
 
+Local Ltac2 constructor_case () :=
+  let head := Option.get (Control.hyp_value (introduce_named @constructor)) in
+  let value := introduce_named @value in
+  let success := Control.hyp (introduce_named @success) in
+  let failure := Control.hyp (introduce_named @failure) in
+  let fn := match Constr.Unsafe.kind head with
+    | Constr.Unsafe.App fn _ => fn | _ => head end in
+  match Constr.Unsafe.kind fn with
+  | Constr.Unsafe.Constructor _ _ => ()
+  | _ => Control.throw_invalid_argument "Expected a constructor in let pattern."
+  end;
+  let constructor_type := Constr.type head in
+  Std.unify constructor_type (with_result constructor_type (Constr.type (Control.hyp value)));
+  Std.unify (Constr.type success) (with_result constructor_type (Constr.type failure));
+  let rec apply_fields term :=
+    if Constr.equal term head then success else
+      lazy_match! term with
+      | ?prefix ?field => let partial := apply_fields prefix in constr:($partial $field)
+      end in
+  let tag := Fresh.in_goal @tag in
+  Std.destruct false [{ Std.indcl_arg := Std.ElimOnIdent value;
+    Std.indcl_eqn := Some (Std.IntroIdentifier tag); Std.indcl_as := None; Std.indcl_in := None }] None;
+  Control.enter (fun () => lazy_match! (Constr.type (Control.hyp tag)) with
+    | _ = ?term => first [ let selected := apply_fields term in exact $selected | exact $failure ]
+    end).
+
 Local Notation "'selectConstructor' value ctor success failure" :=
-  (MatchCases.constructorCase value ctor ltac2:(ltac1:(constructor_case)) success failure)
+  (MatchCases.constructorCase value ctor ltac2:(constructor_case ()) success failure)
   (at level 1, value at level 0, ctor at level 0, success at level 0, failure at level 0, only parsing).
 
 Notation "'let' p := e | fallback ; rest" :=
@@ -342,56 +344,60 @@ Notation "'|' p => rhs more" :=
 
 (* Compile the clauses to a constructor tree. The guard checker then sees
    each recursive argument under the match that exposed its constructor. *)
-Local Ltac compile_equations choices :=
-  (* A later arm may already bind a smaller argument before an earlier arm
-     tests its constructor. Keep that argument in the selected right side. *)
-  let rec preserve_selected choice next :=
-    match choice with
-    | context scope [Some ?operand] =>
-      tryif is_var operand then fail 0 else
-      let selected := fresh "selected" in pose (selected := operand);
-      let protected := context scope [Some selected] in
-      preserve_selected protected next
-    | _ => next choice
-    end in
-  let rec select choice :=
-    let reduced := eval cbv beta iota zeta delta [MatchCases.firstMatch MatchCases.matched snapshotAt] in choice in
-    match reduced with
-    | Some ?operand => exact operand
-    | None => fail 1 "Nonexhaustive recursive equations."
-    | context[match ?value with _ => _ end] =>
-      is_var value;
-      let split protected :=
-        let abstraction := eval pattern value in protected in
-        lazymatch abstraction with ?next _ =>
-          let rec fields :=
-            let field := fresh in intro field;
-            lazymatch type of field with
-            | value = ?constructor => select constr:(next constructor)
-            | _ => fields
-            end in
-          case_eq value; fields
+(* A later arm may bind a smaller argument before an earlier arm tests its
+   constructor. Keep that argument in the selected right side. *)
+Local Ltac2 rec preserve_selected choice :=
+  match! choice with
+  | context surrounding [Some ?operand] =>
+    if Constr.is_var operand then Control.zero Match_failure else
+      let name := Fresh.in_goal @selected in
+      Std.pose (Some name) operand;
+      let selected := Control.hyp name in
+      preserve_selected (Pattern.instantiate surrounding constr:(Some $selected))
+  | _ => choice
+  end.
+
+Local Ltac2 rec compile_equations choices :=
+  let reduced := eval cbv beta iota zeta delta [MatchCases.firstMatch MatchCases.matched snapshotAt] in $choices in
+  match! reduced with
+  | Some ?operand => exact $operand
+  | None => Control.throw_invalid_argument "Nonexhaustive recursive equations."
+  | context [match ?value with _ => _ end] =>
+    if Constr.is_var value then () else Control.zero Match_failure;
+    let protected := preserve_selected reduced in
+    let abstracted := eval pattern $value in $protected in
+    lazy_match! abstracted with ?next _ =>
+      let rec fields () :=
+        let field := Control.hyp (introduce_named @field) in
+        lazy_match! (Constr.type field) with
+        | ?left = ?constructor =>
+          if Constr.equal left value then compile_equations constr:($next $constructor) else fields ()
+        | _ => fields ()
         end in
-      preserve_selected reduced split
-    end in
-  select choices.
+      generalize (eq_refl $value);
+      pattern $value at -1;
+      Std.case false (value, Std.NoBindings);
+      Control.enter fields
+    end
+  end.
 
 Local Definition recursiveEquations (Arg Result : Type)
     (choices : (Arg -> Result) -> Arg -> option Result)
     (run : let arms := choices in Arg -> Result) := run.
 Arguments recursiveEquations & Arg Result choices run.
 
-Local Ltac fix_equations :=
-  let arms := fresh "arms" in intro arms;
-  let choices := eval unfold arms in arms in
-  let recurse := fresh "recurse" in fix recurse 1;
-  let arg := fresh "arg" in intro arg;
-  compile_equations constr:(choices recurse arg).
+Local Ltac2 fix_equations () :=
+  let choices := Option.get (Control.hyp_value (introduce_named @arms)) in
+  let name := Fresh.in_goal @recurse in
+  Std.fix_ name 1;
+  let recurse := Control.hyp name in
+  let arg := Control.hyp (introduce_named @arg) in
+  compile_equations constr:($choices $recurse $arg).
 
 Notation "'let' 'rec' f : T -> U equations ; rest" :=
   (withSnapshot (fun cells =>
     let f := recursiveEquations (inSnapshot cells T) (inSnapshot cells U)
-      (fun f => inSnapshot cells equations) ltac2:(ltac1:(fix_equations)) in rest))
+      (fun f => inSnapshot cells equations) ltac2:(fix_equations ()) in rest))
   (in custom do_statement at level 200, f ident, T constr at level 98, U constr at level 200,
    equations custom do_equations at level 1, rest custom do_statements at level 200, only parsing).
 

@@ -61,21 +61,106 @@ Local Polymorphic Definition atCurrentTarget {place State Result}
   BlockExecution.command (fun cells target => body (fun next => BlockExecution.execute next cells target)).
 Arguments atCurrentTarget {place State Result} & body.
 
-(* Specialize the frontend operations to their inferred state and result types.
-   The user's functions and the structural iteration remain available to rewrite. *)
+Local Polymorphic Definition sourceValue {A : Type} (value : A) := value.
+Polymorphic Inductive Immediate (A : Type) := immediate (value : A).
+Arguments immediate {A} value.
+Local Polymorphic Definition immediateValue {A} (v : Immediate A) := match v with immediate x => x end.
+
+Inductive DeclarationMarker : Set := statementContext | delayedName.
+Local Polymorphic Definition declarationContext (_ : BlockExecution.Place) (_ _ : Type) := statementContext.
+
+Local Ltac2 rec current_declaration hypotheses :=
+  match hypotheses with
+  | [] => Control.throw_invalid_argument "Missing declaration context."
+  | (_, Some value, _) :: earlier => lazy_match! value with
+      | declarationContext ?place ?state ?result => (place, state, result)
+      | _ => current_declaration earlier
+      end
+  | _ :: earlier => current_declaration earlier
+  end.
+
+Local Ltac2 prepare_local operand :=
+  if Bool.or (StatementOperands.monadic_block ()) (StatementOperands.has_cells ()) then
+    let (place, state, result) := current_declaration (List.rev (Control.hyps ())) in
+    let source := open_constr:((ltac2:(with_operand_error
+      (fun () => apply ActionSequencing.pureInitializer; StatementOperands.elaborate_operand operand)
+      (fun () => first [ apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand operand
+                       | NestedActions.elaborate_initializer operand ])))
+      : ActionSequencing.Initializer $place $state $result _) in
+    Control.refine (fun () => source)
+  else Control.refine (fun () =>
+    let value := Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+      Constr.Pretype.expected_without_type_constraint operand in constr:(immediate $value)).
+
+Local Ltac2 initial_value source :=
+  let source := Constr.pretype source in
+  lazy_match! Constr.type source with
+  | Immediate _ => exact (sourceValue (immediateValue $source))
+  | _ => exact delayedName
+  end.
+
+Local Ltac2 finish_local source rest :=
+  let source := Constr.pretype source in
+  lazy_match! Constr.type source with
+  | Immediate _ => Control.refine (fun () => Constr.Pretype.pretype
+      Constr.Pretype.Flags.open_constr_flags_with_tc (Constr.Pretype.expected_oftype (Control.goal ())) rest)
+  | ActionSequencing.Initializer ?place ?state ?result _ =>
+      let name := match List.rev (Control.hyps ()) with
+        | (id, Some value, _) :: _ => lazy_match! value with delayedName => id end
+        | _ => Control.throw_invalid_argument "Missing initializer binding."
+        end in
+      (* The bound value takes the source name when its initializer resumes. *)
+      Std.rename [(name, Fresh.in_goal @pendingBinding)];
+      let input_name := Fresh.in_goal @capturedInput in
+      let next := Constr.in_context input_name constr:(ActionSequencing.LocalArgument $source) (fun () =>
+        let input := Control.hyp input_name in
+        let work := open_constr:((ltac2:(
+          apply atCurrentTarget;
+          let run_name := Fresh.in_goal @resume in
+          Std.intro (Some run_name) None;
+          Std.pose (Some name) constr:(sourceValue (ActionSequencing.capturedValue $input));
+          let run := Control.hyp run_name in Control.refine (fun () => open_constr:($run $preterm:rest))))
+          : BlockExecution.Command $place $state $result) in exact $work) in
+      exact (ActionSequencing.declareLocal $source $next)
+  end.
+
+(* Moving a source let outside a match or application lets reduction reach the
+   command constructor while keeping its initializer shared. *)
+Local Ltac2 float_source_let term :=
+  match Constr.Unsafe.kind term with
+  | Constr.Unsafe.Case _ _ _ subject _ => match Constr.Unsafe.kind subject with
+      | Constr.Unsafe.LetIn binder value body =>
+          match Constr.Unsafe.kind (Constr.Unsafe.liftn 1 1 term) with
+          | Constr.Unsafe.Case case result invert _ arms =>
+              let inner := Constr.Unsafe.make (Constr.Unsafe.Case case result invert body arms) in
+              Constr.Unsafe.make (Constr.Unsafe.LetIn binder value inner)
+          | _ => Control.throw Assertion_failure
+          end
+      | _ => term
+      end
+  | Constr.Unsafe.App fn args => match Constr.Unsafe.kind fn with
+      | Constr.Unsafe.LetIn binder value body =>
+          let arguments := Array.map (Constr.Unsafe.liftn 1 1) args in
+          let inner := Constr.Unsafe.make (Constr.Unsafe.App body arguments) in
+          Constr.Unsafe.make (Constr.Unsafe.LetIn binder value inner)
+      | _ => term
+      end
+  | _ => term
+  end.
+
 Local Ltac2 rec keep_source_lets term :=
   match Constr.Unsafe.kind term with
   | Constr.Unsafe.LetIn _ value body =>
       lazy_match! value with
-      | @ActionSequencing.capturedValue _ _ _ _ _ _ => Constr.Unsafe.map keep_source_lets term
+      | @sourceValue _ _ => Constr.Unsafe.map keep_source_lets term
       | _ => keep_source_lets (Constr.Unsafe.substnl [value] 0 body)
       end
-  | _ => Constr.Unsafe.map keep_source_lets term
+  | _ => float_source_let (Constr.Unsafe.map keep_source_lets term)
   end.
 
 Local Ltac2 rec specialize_command term :=
   let reduced := eval cbv beta iota delta [
-    atCurrentTarget BlockExecution.runWith BlockExecution.run BlockExecution.execute BlockExecution.Targets
+    immediateValue atCurrentTarget BlockExecution.runWith BlockExecution.run BlockExecution.execute BlockExecution.Targets
     BlockExecution.pureLet BlockExecution.give BlockExecution.allocate BlockExecution.assign
     BlockExecution.writeCell BlockExecution.writePair BlockExecution.assignTargets
     BlockExecution.bindAtType BlockExecution.bindBlock BlockExecution.yieldValue ActionSequencing.pureTerminal
@@ -84,7 +169,7 @@ Local Ltac2 rec specialize_command term :=
     BlockExecution.branchPlace BlockExecution.jumpType BlockExecution.Iterating
     ActionSequencing.withBinding ActionSequencing.assignWith ActionSequencing.declareLocal
     ActionSequencing.pureInitializer ActionSequencing.bindInitializer ActionSequencing.withInitializer
-    ActionSequencing.capturedInput ActionSequencing.localValue
+    ActionSequencing.capturedValue ActionSequencing.capturedInput ActionSequencing.localValue
     LocalState.snapshotAt LocalState.cellValue LocalState.olderCells
     LocalState.read LocalState.load LocalState.store LocalState.earlierSlot LocalState.newestSlot
     FiniteIteration.loopThen FiniteIteration.forCursor
@@ -104,8 +189,7 @@ Local Ltac2 specialize_pure start body := Control.refine (fun () =>
     (Constr.Pretype.expected_oftype (Control.goal ())) preterm:(
       BlockExecution.runWith $preterm:start (fun _ : BlockExecution.BlockStart =>
         let boundary := BlockExecution.blockStart in $preterm:body))) in
-  eval cbv beta iota delta [ActionSequencing.capturedValue ActionSequencing.capturedInput
-    ActionSequencing.localValue] in $ready).
+  eval cbv beta iota delta [sourceValue] in $ready).
 
 Notation "'Id.run' 'do' '{' start body '}'" :=
   (ltac2:(specialize_pure start body))
@@ -124,6 +208,11 @@ Notation "'Id.run' 'do' '{' 'return' ; tail '}'" := tt
   (at level 0, tail custom do_statements at level 200, only parsing).
 
 Local Ltac2 elaborate_statement body :=
+  lazy_match! goal with
+  | [ |- BlockExecution.Command ?place ?state ?result ] =>
+      Std.pose (Some (Fresh.in_goal @statement)) constr:(declarationContext $place $state $result)
+  | [ |- _ ] => ()
+  end;
   Control.refine (fun () =>
     let term := Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
       (Constr.Pretype.expected_oftype (Control.goal ())) body in
@@ -236,22 +325,30 @@ Notation "'let' 'mut' x : T := e ; rest" :=
 
 (* A local definition exposes its initializer to conversion and typeclass search
    while the rest of the block is being elaborated. *)
+Local Notation "'initialValue' candidate" := (ltac2:(initial_value candidate))
+  (at level 1, candidate at level 0, only parsing).
+Local Notation "'finishLocal' candidate rest" := (ltac2:(finish_local candidate rest))
+  (at level 1, candidate at level 0, rest at level 0, only parsing).
 Notation "'declareLocal' x := e 'in' rest" :=
   (ActionSequencing.declareLocal ltac2:(with_operand_error
     (fun () => apply ActionSequencing.pureInitializer; StatementOperands.elaborate_operand e)
     (fun () => first [ apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand e
                      | NestedActions.elaborate_initializer e ]))
     (fun argument => atCurrentTarget (fun resume =>
-      let x := ActionSequencing.capturedValue argument in resume rest)))
+      let x := sourceValue (ActionSequencing.capturedValue argument) in resume rest)))
+  (at level 200, x name, e at level 200, rest at level 200, only parsing).
+Local Notation "'declareSourceLocal' x := e 'in' rest" :=
+  (let source := ltac2:(prepare_local e) in
+   let x := initialValue source in finishLocal source rest)
   (at level 200, x name, e at level 200, rest at level 200, only parsing).
 
 Notation "'let' x := e ; rest" :=
-  (freshLocal (fun x : unit => tt) in declareLocal x := e in rest)
+  (freshLocal (fun x : unit => tt) in declareSourceLocal x := e in rest)
   (in custom do_statement at level 200, x constr at level 0 as name, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' x : T := e ; rest" :=
-  (freshLocal (fun x : unit => tt) in declareLocal x := (e : T) in rest)
+  (freshLocal (fun x : unit => tt) in declareSourceLocal x := (e : T) in rest)
   (in custom do_statement at level 200, x constr at level 0 as name, T constr at level 200, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 

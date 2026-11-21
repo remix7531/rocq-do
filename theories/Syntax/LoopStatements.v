@@ -40,14 +40,14 @@ Notation "[ : b ] sep" := (delimitedSource sep (rangeSource 0 b%nat))
   (in custom do_collection at level 0, b constr at level 99,
    sep custom do_collection_delimiter at level 0, only parsing).
 
-Local Ltac positive_stride :=
-  tryif apply Nat.lt_0_succ then idtac else fail "A finite range requires a provably positive nat stride.".
+Local Ltac2 positive_stride () :=
+  first [ apply Nat.lt_0_succ | Control.throw_invalid_argument "A finite range requires a provably positive nat stride." ].
 
-Notation "[ a : b : s ] sep" := (delimitedSource sep (steppedSource a%nat b%nat s%nat ltac:(positive_stride)))
+Notation "[ a : b : s ] sep" := (delimitedSource sep (steppedSource a%nat b%nat s%nat ltac2:(positive_stride ())))
   (in custom do_collection at level 0, a constr at level 99, b constr at level 99,
    s constr at level 200, sep custom do_collection_delimiter at level 0, only parsing).
 
-Notation "[ : b : s ] sep" := (delimitedSource sep (steppedSource 0 b%nat s%nat ltac:(positive_stride)))
+Notation "[ : b : s ] sep" := (delimitedSource sep (steppedSource 0 b%nat s%nat ltac2:(positive_stride ())))
   (in custom do_collection at level 0, b constr at level 99, s constr at level 200,
    sep custom do_collection_delimiter at level 0, only parsing).
 
@@ -68,8 +68,66 @@ Inductive Columns (place : BlockExecution.Place) (State Result : Type) : Type :=
 Arguments lastColumn {place State Result A} & source body.
 Arguments moreColumns {place State Result A} & source tail.
 
+Polymorphic Inductive OuterBinding := missingBinding | savedBinding {A : Type} (value : A).
+Inductive ColumnBoundary : Set := columnBoundary.
+Local Polymorphic Definition columnScope {A} (_ : A) (_ : OuterBinding) := columnBoundary.
+
+Local Ltac2 rec restore_outer_bindings hypotheses :=
+  match hypotheses with
+  | [] => ()
+  | (_, Some definition, _) :: rest => lazy_match! definition with
+    | @columnScope _ ?binder ?previous =>
+        match Constr.Unsafe.kind binder with
+        | Constr.Unsafe.Var name =>
+            let saved := Std.eval_hnf previous in
+            Std.rename [(name, Fresh.in_goal @iterationValue)];
+            lazy_match! saved with
+            | @savedBinding _ ?value => Std.pose (Some name) value
+            | missingBinding => ()
+            end
+        | _ => Control.throw Assertion_failure
+        end;
+        restore_outer_bindings rest
+    | _ => restore_outer_bindings rest
+    end
+  | _ :: rest => restore_outer_bindings rest
+  end.
+
+Local Polymorphic Definition captureOuter (hint : unit -> unit)
+    (capture : let name := hint in OuterBinding) := capture.
+Arguments captureOuter & hint capture.
+
+Local Ltac2 save_outer_binding () :=
+  let hint := Fresh.in_goal @columnName in
+  Std.intro (Some hint) None;
+  let name := match Constr.Unsafe.kind (Option.get (Control.hyp_value hint)) with
+    | Constr.Unsafe.Lambda binder _ => Constr.Binder.name binder
+    | _ => Control.throw Assertion_failure
+    end in
+  restore_outer_bindings (List.rev (Control.hyps ()));
+  match name with
+  | None => exact missingBinding
+  | Some id =>
+      match List.find_opt (fun h => let (name, _, _) := h in Ident.equal id name) (Control.hyps ()) with
+      | Some _ => let value := Control.hyp id in exact (savedBinding $value)
+      | None => match Env.get [id] with
+        | Some reference => let value := Env.instantiate reference in exact (savedBinding $value)
+        | None => exact missingBinding
+        end
+      end
+  end.
+
+Local Notation "'outerBinding' hint" := (captureOuter hint ltac2:(save_outer_binding ()))
+  (at level 1, hint at level 0, only parsing).
+
+Local Notation "'bindColumn' x 'in' tail" :=
+  (let previous := outerBinding (fun x : unit => tt) in
+   fun x => freshLocal (fun x : unit => tt) in let scope := columnScope x previous in tail)
+  (at level 200, x name, tail at level 200, only parsing).
+
 Local Notation "'columnOf' delimiter xs" :=
-  (ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
+  (ltac2:(restore_outer_bindings (List.rev (Control.hyps ()));
+    NestedActions.elaborate_proof_initializer (fun flags expected =>
     Constr.Pretype.pretype flags expected preterm:(collectionValue $preterm:delimiter ($preterm:xs FiniteIteration.cursorBuilder)))))
   (at level 1, delimiter at level 0, xs at level 0, only parsing).
 
@@ -79,7 +137,7 @@ Notation "j 'in' ys '{' body '}'" :=
    body custom do_statements at level 200, only parsing).
 
 Notation "j 'in' ys tail" :=
-  (moreColumns (columnOf nextBinder ys) (fun j => freshLocal (fun j : unit => tt) in tail))
+  (moreColumns (columnOf nextBinder ys) (bindColumn j in tail))
   (in custom do_zip_tail at level 0, j name, ys custom do_collection at level 0,
    tail custom do_zip_tail at level 0, only parsing).
 
@@ -87,9 +145,10 @@ Local Definition ZipCommand {place State Result}
     (rest : BlockExecution.Command place State Result) (columns : Columns place State Result) :=
   BlockExecution.Command place State Result.
 
-Local Ltac2 lambda_parts fn :=
+Local Ltac2 rec lambda_parts fn :=
   match Constr.Unsafe.kind fn with
   | Constr.Unsafe.Lambda binder body => (binder, body)
+  | Constr.Unsafe.LetIn _ value body => lambda_parts (Constr.Unsafe.substnl [value] 0 body)
   | _ => Control.throw Assertion_failure
   end.
 
@@ -180,7 +239,7 @@ Local Ltac2 compile_zip () :=
 
 Notation "i 'in' xs tail" :=
   (fun rest => (ltac2:(compile_zip ()) :
-    ZipCommand rest (moreColumns (columnOf nextBinder xs) (fun i => freshLocal (fun i : unit => tt) in tail))))
+    ZipCommand rest (moreColumns (columnOf nextBinder xs) (bindColumn i in tail))))
   (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
    tail custom do_zip_tail at level 0, only parsing).
 
@@ -218,7 +277,12 @@ Notation "h : i 'in' xs tail" :=
   (fun rest => (ltac2:(compile_member_zip ()) : MemberZipCommand rest
     ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
       Constr.Pretype.pretype flags expected preterm:(collectionValue nextBinder ($preterm:xs FiniteIteration.listBuilder))))
-    (fun _ i h => freshLocal (fun i : unit => tt) in freshLocal (fun h : unit => tt) in tail)))
+    (fun _ =>
+      let outerItem := outerBinding (fun i : unit => tt) in
+      let outerProof := outerBinding (fun h : unit => tt) in
+      fun i h => freshLocal (fun i : unit => tt) in freshLocal (fun h : unit => tt) in
+        let itemScope := columnScope i outerItem in
+        let proofScope := columnScope h outerProof in tail)))
   (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
    tail custom do_zip_tail at level 0, only parsing).
 

@@ -1,0 +1,6 @@
+Id.run do {
+  for x in [1:2], y in fromFlag x do {
+    return 10 * x + y;
+  };
+  return 0;
+}

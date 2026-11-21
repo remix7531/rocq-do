@@ -98,63 +98,77 @@ Local Definition remainingColumns {Fields Result} (fields : Fields) (check : Fie
   check fields.
 Arguments remainingColumns {Fields Result} & fields check.
 
-Local Ltac mark_cases arms index :=
-  lazymatch arms with
-  | @MatchCases.firstMatch ?A ?B ?arm ?later =>
-    let rest := mark_cases later (S index) in
-    constr:(@MatchCases.firstMatch A B
-      (fun x => match arm x with
-                | Some v => Some (MatchCases.marked index v)
-                | None => None end) rest)
-  | _ => constr:(arms)
+Local Ltac2 rec mark_cases arms index :=
+  lazy_match! arms with
+  | @MatchCases.firstMatch ?a ?b ?arm ?later =>
+    let rest := mark_cases later constr:(S $index) in
+    constr:(@MatchCases.firstMatch $a $b
+      (fun x => match $arm x with
+                | Some v => Some (MatchCases.marked $index v)
+                | None => None end) $rest)
+  | _ => arms
   end.
 
-Local Ltac compile_cases choices :=
-  let rec select choice :=
-    let reduced := eval cbv beta iota zeta delta
-      [MatchCases.firstMatch MatchCases.matched MatchCases.constructorCase remainingColumns] in choice in
-    lazymatch reduced with
-    | Some ?result => exact result
-    | None => fail "Nonexhaustive do match."
-    | _ =>
-      match reduced with
-      | context[match ?value with _ => _ end] =>
-        is_var value;
-        let abstraction := eval pattern value in reduced in
-        lazymatch abstraction with ?next _ =>
-          let rec fields :=
-            let field := fresh in intro field;
-            lazymatch type of field with
-            | value = ?constructor => select constr:(next constructor)
-            | _ => fields
-            end in
-          case_eq value; fields
-        end
+Local Ltac2 rec select_case choice :=
+  let reduced := eval cbv beta iota zeta delta
+    [MatchCases.firstMatch MatchCases.matched MatchCases.constructorCase remainingColumns] in $choice in
+  lazy_match! reduced with
+  | Some ?result => exact $result
+  | None => Control.throw_invalid_argument "Nonexhaustive do match."
+  | _ => match! reduced with
+    | context [match ?value with _ => _ end] =>
+      if Constr.is_var value then () else Control.zero Match_failure;
+      let abstraction := Std.eval_pattern [(value, Std.AllOccurrences)] reduced in
+      lazy_match! abstraction with
+      | ?next _ =>
+        let rec fields () :=
+          let field := Fresh.in_goal @field in
+          Std.intro (Some field) None;
+          lazy_match! Constr.type (Control.hyp field) with
+          | ?lhs = ?rhs =>
+            if Constr.equal lhs value then select_case constr:($next $rhs) else fields ()
+          | _ => fields ()
+          end in
+        Std.generalize [(constr:(eq_refl $value), Std.AllOccurrences, None)];
+        Std.pattern [(value, Std.AllOccurrencesBut [1])] { Std.on_hyps := Some []; Std.on_concl := Std.AllOccurrences };
+        Std.case false (value, Std.NoBindings);
+        Control.enter fields
       end
-    end in
-  let value := fresh "value" in intro value; select constr:(choices value).
-
-Local Ltac validate_cases arms index result :=
-  lazymatch arms with
-  | @MatchCases.firstMatch _ _ _ ?later =>
-    lazymatch result with
-    | context[MatchCases.marked index _] => validate_cases later (S index) result
-    | _ => let arm := constr:(S index) in fail "Redundant do match alternative" arm
     end
-  | _ => idtac
   end.
 
-Local Ltac elaborate_cases :=
-  let arms := fresh "arms" in intro arms;
-  let choices := eval unfold arms in arms in
-  let numbered := mark_cases choices O in
-  let goal := match goal with |- ?goal => goal end in
-  let tree := constr:(ltac:(compile_cases numbered) : goal) in
-  validate_cases choices O tree;
-  let result := eval cbv beta iota zeta delta [MatchCases.marked] in tree in
-  exact result.
+Local Ltac2 rec validate_cases arms index tree :=
+  lazy_match! arms with
+  | @MatchCases.firstMatch _ _ _ ?later =>
+    Control.once_plus (fun () =>
+      match! tree with
+      | context [MatchCases.marked ?found _] =>
+        if Constr.equal found index then () else Control.zero Match_failure
+      end) (fun _ => Control.throw (Invalid_argument (Some (Message.concat
+        (Message.of_string "Redundant do match alternative ") (Message.of_constr constr:(S $index))))));
+    validate_cases later constr:(S $index) tree
+  | _ => ()
+  end.
 
-Notation "'exhaustive' cases" := (MatchCases.compile cases ltac2:(ltac1:(elaborate_cases)))
+Local Ltac2 elaborate_cases () :=
+  let arms := Fresh.in_goal @arms in
+  Std.intro (Some arms) None;
+  let choices := Option.get (Control.hyp_value arms) in
+  let numbered := mark_cases choices constr:(O) in
+  match Constr.Unsafe.kind (Std.eval_hnf (Control.goal ())) with
+  | Constr.Unsafe.Prod binder result =>
+    let name := Fresh.in_goal @value in
+    let tree := Constr.in_context name (Constr.Binder.type binder) (fun () =>
+      let value := Control.hyp name in
+      Std.unify (Control.goal ()) (Constr.Unsafe.substnl [value] 0 result);
+      select_case constr:($numbered $value)) in
+    validate_cases choices constr:(O) tree;
+    let result := eval cbv beta iota zeta delta [MatchCases.marked] in $tree in
+    exact $result
+  | _ => Control.throw Assertion_failure
+  end.
+
+Notation "'exhaustive' cases" := (MatchCases.compile cases ltac2:(elaborate_cases ()))
   (at level 1, cases at level 0, only parsing).
 
 Notation "" := (fun _ => None) (in custom do_cases at level 0, only parsing).

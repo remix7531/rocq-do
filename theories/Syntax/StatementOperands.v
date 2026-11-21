@@ -40,6 +40,8 @@ Local Ltac2 rec block_cells hypotheses cells :=
 Local Ltac2 block_addresses () :=
   List.map (fun (address, _) => address) (block_cells (List.rev (Control.hyps ())) []).
 
+Ltac2 has_cells () := match block_addresses () with [] => false | _ => true end.
+
 Local Definition checkName (hint : unit -> unit) (_ : let name := hint in unit) := tt.
 Arguments checkName & hint _.
 

@@ -46,3 +46,15 @@ def traceRead (n : Nat) : Trace Nat := do
   modify (fun log => log ++ [n])
   return n
 #guard Id.run ((collectionCalls traceRead).run []) == (10, [3, 4, 1, 2])
+
+def fromFlag (flag : Bool) := if flag then [7] else [8]
+def readOuter (x : Bool) : Nat :=
+@OuterBinding@
+
+#guard readOuter true == 17
+#guard readOuter false == 18
+
+def readOuterProofName (h x : Bool) : Nat :=
+@OuterProofName@
+
+#guard readOuterProofName true false == 16

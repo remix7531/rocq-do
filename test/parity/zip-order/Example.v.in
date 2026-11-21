@@ -38,3 +38,20 @@ Definition collectionCalls (read : nat -> Trace nat) : Trace nat :=
 .
 Definition traceRead (n : nat) : Trace nat := mkState (fun log => (n, log ++ [n])).
 Example call_order : runState (collectionCalls traceRead) [] = (10, [3; 4; 1; 2]) := eq_refl.
+
+Definition fromFlag (flag : bool) := if flag then [7] else [8].
+Definition readOuter (x : bool) : nat :=
+@OuterBinding@
+.
+Example outer_true : readOuter true = 17 := eq_refl.
+Example outer_false : readOuter false = 18 := eq_refl.
+
+Definition readOuterProofName (h x : bool) : nat :=
+@OuterProofName@
+.
+Example proof_name_in_collection : readOuterProofName true false = 16 := eq_refl.
+
+Fail Definition premature_binder : nat := Id.run do {
+  for x in [1:2], y in pair x 2 do { return y; };
+  return 0;
+}.

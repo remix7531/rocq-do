@@ -1,0 +1,6 @@
+Id.run do {
+  for h : x in pair 1 2, y in fromFlag h, z in fromFlag x do {
+    return witnessedAt x h + y + z;
+  };
+  return 0;
+}
