@@ -1,0 +1,4 @@
+do {
+  let (some n) := choice | fallback;
+  return n + 20;
+}

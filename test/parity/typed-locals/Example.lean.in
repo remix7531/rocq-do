@@ -1,0 +1,25 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Count := Nat
+abbrev Logged := ExceptT Nat (StateM (List Nat))
+def fetchAt (failAt n : Nat) : Logged Nat := do
+  modify (fun log => log ++ [n])
+  if n == failAt then throw n
+  return n
+def program (fetch : Nat -> Logged Nat) : Logged Nat :=
+@BODY@
+def observe (failAt : Nat) := Id.run (((program (fetchAt failAt)).run).run [])
+example : observe 0 = (.ok 4, [1, 2, 3]) := rfl
+example : observe 1 = (.error 1, [1]) := rfl
+example : observe 2 = (.error 2, [1, 2]) := rfl
+example : observe 3 = (.error 3, [1, 2, 3]) := rfl
+
+def fromNat (n : Nat) := n
+def identityBind (n : Nat) : Nat :=
+@IdentityBind@
+#guard identityBind 3 == 8
+
+def anonymousHave (n : Nat) : Nat :=
+@AnonymousHave@
+#guard anonymousHave 2 == 5

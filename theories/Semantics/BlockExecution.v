@@ -101,6 +101,24 @@ Definition assign {place Tail Value State Result} (_ : Address Tail Value)
     (rest : Command place State Result) : Command place State Result :=
   command (fun cells => execute rest (@store _ _ _ slot (value cells) cells)).
 
+Definition writeCell {place Tail Value State Result} (cell : Address Tail Value) {slot : Slot Tail Value State}
+    (value : Value) (rest : Command place State Result) :=
+  assign cell (fun _ => value) rest.
+Arguments writeCell {place Tail Value State Result} & cell {slot} value rest.
+
+Definition writePair {place State Result A B}
+    (left : A -> Command place State Result -> Command place State Result)
+    (right : B -> Command place State Result -> Command place State Result)
+    (values : A * B) (rest : Command place State Result) :=
+  left (fst values) (right (snd values) rest).
+Arguments writePair {place State Result A B} & left right values rest.
+
+Definition assignTargets {place State Result Value}
+    (write : Value -> Command place State Result -> Command place State Result)
+    (source : (Value -> Command place State Result) -> Command place State Result)
+    (rest : Command place State Result) := source (fun values => write values rest).
+Arguments assignTargets {place State Result Value} & write source rest.
+
 Definition jumpType (place : Place) : Type :=
   match place with Returning => Empty_set | Body Jump | Binding Jump _ => Jump end.
 
@@ -136,6 +154,12 @@ Definition bindBlock {place State Result Value}
     | inr jump => forwardJump place target jump updated
     end)).
 Arguments bindBlock {place State Result Value} & body rest.
+
+Definition bindAtType {place State Result} (valueType : State -> Type)
+    (body : forall cells, Command (Binding (jumpType place) (valueType cells)) State Result)
+    (rest : forall cells, valueType cells -> Command place State Result) : Command place State Result :=
+  command (fun cells => execute (bindBlock (body cells) (rest cells)) cells).
+Arguments bindAtType {place State Result} & valueType body rest.
 
 Definition yieldValue {Jump State Result Value} (value : Value) : Command (Binding Jump Value) State Result :=
   command (fun cells target => target (inl value) cells).

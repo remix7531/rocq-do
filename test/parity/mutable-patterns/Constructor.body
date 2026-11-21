@@ -1,0 +1,6 @@
+do {
+  let (packed leftInput rightInput) := input;
+  let mut (packed x y) <- make leftInput rightInput;
+  (x, y) := (y, x);
+  return x * 10 + y;
+}

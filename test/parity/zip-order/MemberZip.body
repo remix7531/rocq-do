@@ -1,0 +1,7 @@
+Id.run do {
+  let mut total := 0;
+  for present : x in values, y in [2:6], z in [10:12] do {
+    total := total + witnessed values x present + y + z;
+  };
+  return total;
+}

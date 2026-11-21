@@ -1,0 +1,31 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Data.Monads Require Import EitherMonad StateMonad.
+From Do Require Import Notation.
+Import ListNotations.
+
+Abbreviation Count := nat.
+Definition Logged := eitherT nat (state (list nat)).
+Definition fetchAt (failAt n : nat) : Logged nat :=
+  mkEitherT (mkState (fun log => (if Nat.eqb failAt n then inl n else inr n, log ++ [n]))).
+Definition program (fetch : nat -> Logged nat) : Logged nat :=
+@BODY@
+.
+Definition observe failAt := runState (unEitherT (program (fetchAt failAt))) [].
+Example success : observe 0 = (inr 4, [1; 2; 3]) := eq_refl.
+Example first_failure : observe 1 = (inl 1, [1]) := eq_refl.
+Example mutable_failure : observe 2 = (inl 2, [1; 2]) := eq_refl.
+Example assignment_failure : observe 3 = (inl 3, [1; 2; 3]) := eq_refl.
+
+Definition fromNat (n : nat) := n.
+Definition identityBind (n : nat) : nat :=
+@IdentityBind@
+.
+Example identity_binds : identityBind 3 = 8 := eq_refl.
+
+Definition anonymousHave (n : nat) : nat :=
+@AnonymousHave@
+.
+Example second_have : anonymousHave 2 = 5 := eq_refl.

@@ -30,6 +30,7 @@ Notation "[ : b : s ]" := (steppedSource 0 b%nat s%nat ltac:(apply Nat.lt_0_succ
   (in custom do_collection at level 0, b constr at level 99, s constr at level 200, only parsing).
 
 Declare Custom Entry do_loop.
+Declare Custom Entry do_zip_tail.
 
 (* A name at the beginning of a notation requires level zero. *)
 Local Set Warnings "-level-0-notation-not-closed".
@@ -40,13 +41,129 @@ Notation "i 'in' xs body" :=
   (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
    body custom do_body at level 0, only parsing).
 
-Notation "i 'in' xs , j 'in' ys body" :=
-  (fun rest => withOperand (FiniteIteration.zipRightFirst (ys FiniteIteration.cursorBuilder)
-      (xs FiniteIteration.cursorBuilder)) (fun items => FiniteIteration.forCursor items
-     (fun pair => freshLocal (fun i : unit => tt) in freshLocal (fun j : unit => tt) in
-       let i := fst pair in let j := snd pair in body) rest))
-  (in custom do_loop at level 0, i name, j name, xs custom do_collection at level 0,
-   ys custom do_collection at level 0, body custom do_body at level 0, only parsing).
+Inductive Columns (place : BlockExecution.Place) (State Result : Type) : Type :=
+| lastColumn {A} (source : ActionSequencing.Initializer place State Result (Cursor A))
+    (body : A -> BlockExecution.Command BlockExecution.Iterating State Result)
+| moreColumns {A} (source : ActionSequencing.Initializer place State Result (Cursor A))
+    (tail : A -> Columns place State Result).
+Arguments lastColumn {place State Result A} & source body.
+Arguments moreColumns {place State Result A} & source tail.
+
+Local Notation "'columnOf' xs" :=
+  (ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
+    Constr.Pretype.pretype flags expected preterm:($preterm:xs FiniteIteration.cursorBuilder))))
+  (at level 1, xs at level 0, only parsing).
+
+Notation "j 'in' ys body" :=
+  (lastColumn (columnOf ys) (fun j => freshLocal (fun j : unit => tt) in body))
+  (in custom do_zip_tail at level 0, j name, ys custom do_collection at level 0,
+   body custom do_body at level 0, only parsing).
+
+Notation "j 'in' ys , tail" :=
+  (moreColumns (columnOf ys) (fun j => freshLocal (fun j : unit => tt) in tail))
+  (in custom do_zip_tail at level 0, j name, ys custom do_collection at level 0,
+   tail custom do_zip_tail at level 0, only parsing).
+
+Local Definition ZipCommand {place State Result}
+    (rest : BlockExecution.Command place State Result) (columns : Columns place State Result) :=
+  BlockExecution.Command place State Result.
+
+Local Ltac2 lambda_parts fn :=
+  match Constr.Unsafe.kind fn with
+  | Constr.Unsafe.Lambda binder body => (binder, body)
+  | _ => Control.throw Assertion_failure
+  end.
+
+(* The source of a later collection is outside every earlier iteration binder. *)
+Local Ltac2 independent_source source :=
+  if Constr.Unsafe.is_closed source then source
+  else Control.throw_invalid_argument "A zipped collection cannot use an earlier iteration binder.".
+
+Local Ltac2 rec split_columns columns :=
+  match Constr.Unsafe.kind columns with
+  | Constr.Unsafe.LetIn _ value body => split_columns (Constr.Unsafe.substnl [value] 0 body)
+  | _ => lazy_match! columns with
+    | @lastColumn _ _ _ _ ?source ?body => ([independent_source source], body)
+    | @moreColumns _ _ _ _ ?source ?tail =>
+        let (binder, inner) := lambda_parts tail in
+        let (sources, body) := split_columns inner in
+        (independent_source source :: sources, Constr.Unsafe.make (Constr.Unsafe.Lambda binder body))
+    end
+  end.
+
+Local Ltac2 rec initialize_columns sources ready :=
+  match sources with
+  | [] => ready []
+  | source :: later =>
+      lazy_match! Constr.type source with
+      | ActionSequencing.Initializer _ _ _ ?value =>
+          let name := Fresh.in_goal @collection in
+          let next := Constr.in_context name value (fun () =>
+            let program := initialize_columns later (fun values => ready (Control.hyp name :: values)) in
+            exact $program) in
+          constr:(ActionSequencing.withInitializer $source $next)
+      end
+  end.
+
+Local Ltac2 rec zipped_cursor values :=
+  match values with
+  | [] => Control.throw Assertion_failure
+  | head :: tail => match tail with
+      | [] => head
+      | _ => let later := zipped_cursor tail in constr:(zipCursors $head $later)
+      end
+  end.
+
+Local Ltac2 rec apply_row body values row :=
+  match values with
+  | [] => Control.throw Assertion_failure
+  | _ :: tail => match tail with
+      | [] => constr:($body $row)
+      | _ => apply_row constr:($body (fst $row)) tail constr:(snd $row)
+      end
+  end.
+
+Local Ltac2 row_function cursor body values :=
+  lazy_match! Constr.type cursor with
+  | Cursor ?item =>
+    let name := Fresh.in_goal @row in
+    Constr.in_context name item (fun () =>
+      let program := apply_row body values (Control.hyp name) in exact $program)
+  end.
+
+Local Ltac2 rec member_row_function cursor body values remaining :=
+  if Int.equal remaining 0 then row_function cursor body values
+  else match Constr.Unsafe.kind (Std.eval_hnf (Constr.type body)) with
+    | Constr.Unsafe.Prod binder _ =>
+        let name := Fresh.in_goal @argument in
+        Constr.in_context name (Constr.Binder.type binder) (fun () =>
+          let value := Control.hyp name in
+          let work := member_row_function cursor constr:($body $value) values (Int.sub remaining 1) in
+          exact $work)
+    | _ => Control.throw Assertion_failure
+    end.
+
+Local Ltac2 compile_zip () :=
+  lazy_match! goal with
+  | [ |- @ZipCommand _ _ _ ?rest ?columns ] =>
+      let (sources, body) := split_columns columns in
+      match sources with
+      | [] => Control.throw Assertion_failure
+      | first :: later =>
+        let program := initialize_columns (List.append later [first]) (fun collected =>
+          let values := List.last collected :: List.removelast collected in
+          let cursor := zipped_cursor values in
+          let next := row_function cursor body values in
+          constr:(forCursor $cursor $next $rest)) in
+        exact $program
+      end
+  end.
+
+Notation "i 'in' xs , tail" :=
+  (fun rest => (ltac2:(compile_zip ()) :
+    ZipCommand rest (moreColumns (columnOf xs) (fun i => freshLocal (fun i : unit => tt) in tail))))
+  (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
+   tail custom do_zip_tail at level 0, only parsing).
 
 Notation "h : i 'in' xs body" :=
   (fun rest => FiniteIteration.forMembersWithInitializer
@@ -55,6 +172,36 @@ Notation "h : i 'in' xs body" :=
     (fun _ i h => freshLocal (fun i : unit => tt) in freshLocal (fun h : unit => tt) in body) rest)
   (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
    body custom do_body at level 0, only parsing).
+
+Local Definition MemberZipCommand {place State Result A}
+    (rest : BlockExecution.Command place State Result)
+    (source : ActionSequencing.Initializer place State Result (list A))
+    (columns : forall input x, In x (ActionSequencing.localValue source input) -> Columns place State Result) :=
+  BlockExecution.Command place State Result.
+
+Local Ltac2 compile_member_zip () :=
+  lazy_match! goal with
+  | [ |- @MemberZipCommand _ _ _ _ ?rest ?source ?columns ] =>
+    let (input, tail) := lambda_parts columns in
+    let (item, tail) := lambda_parts tail in
+    let (proof, inner) := lambda_parts tail in
+    let (sources, body) := split_columns inner in
+    let wrap binder body := Constr.Unsafe.make (Constr.Unsafe.Lambda binder body) in
+    let body := wrap input (wrap item (wrap proof body)) in
+    let program := initialize_columns sources (fun values =>
+      let cursor := zipped_cursor values in
+      let consume := member_row_function cursor body values 3 in
+      constr:(forMembersZipped $cursor $source $consume $rest)) in
+    exact $program
+  end.
+
+Notation "h : i 'in' xs , tail" :=
+  (fun rest => (ltac2:(compile_member_zip ()) : MemberZipCommand rest
+    ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
+      Constr.Pretype.pretype flags expected preterm:($preterm:xs FiniteIteration.listBuilder)))
+    (fun _ i h => freshLocal (fun i : unit => tt) in freshLocal (fun h : unit => tt) in tail)))
+  (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
+   tail custom do_zip_tail at level 0, only parsing).
 
 Notation "'for' loop ; rest" := (FiniteIteration.loopThen loop rest)
   (in custom do_statement at level 200, loop custom do_loop at level 0,

@@ -21,3 +21,12 @@ open Reordered
 def reordered (input : Reordered true) : Nat :=
 @Reordered@
 #guard reordered (reorderedPresent 8) == 8
+
+abbrev Truth := Bool
+abbrev Count := Nat
+def onTrue (b : Bool) (_ : b = true) : Nat := 1
+def onFalse (b : Bool) (_ : b = false) : Nat := 2
+def reviewedForms (flag second third : Bool) : Nat :=
+@ReviewedForms@
+#guard reviewedForms true false true == 213
+#guard reviewedForms false true false == 314

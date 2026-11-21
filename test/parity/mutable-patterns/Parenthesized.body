@@ -1,0 +1,4 @@
+do {
+  (emit 7);
+  return 3;
+}

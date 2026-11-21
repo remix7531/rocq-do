@@ -15,3 +15,14 @@ def pureOption : Option (Option Nat) :=
 #guard bareOption == some none
 #guard pureOption == none
 #guard returns (fun _ => none) false false == none
+
+def inferFinal (supply : Nat -> Option Nat) :=
+@InferFinal@
+def inferBind (supply : Nat -> Option Nat) :=
+@InferBind@
+def inferPrefix (ping : Option Unit) :=
+@InferPrefix@
+#guard inferFinal some == some 3
+#guard inferBind some == some 7
+#guard inferPrefix (some ()) == some 5
+#guard inferPrefix none == none

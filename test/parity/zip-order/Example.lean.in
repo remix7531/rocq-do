@@ -23,3 +23,16 @@ def emptyCollect (n : Nat) : Trace (List Nat) := do
   return []
 
 #guard Id.run ((zipper emptyCollect).run []) == (0, [2, 1])
+
+def fourCollections {M : Type -> Type} [Monad M] (collect : Nat -> M (List Nat)) : M Nat :=
+@FourCollections@
+
+#guard Id.run ((fourCollections traceCollect).run []) == (1234, [2, 3, 4, 1])
+#guard Id.run ((fourCollections emptyCollect).run []) == (0, [2, 3, 4, 1])
+
+def witnessed (xs : List Nat) (x : Nat) (_ : Membership.mem xs x) := x
+def memberZip (values : List Nat) : Nat :=
+@MemberZip@
+
+#guard memberZip [7, 8, 9] == 41
+#guard memberZip [] == 0

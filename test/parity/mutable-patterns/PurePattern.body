@@ -1,0 +1,7 @@
+Id.run do {
+  let mut (x, y) := pair;
+  (x, y) := (y, x + y);
+  let mut (some n) := choice | fallback;
+  n := n + x;
+  return n + y;
+}

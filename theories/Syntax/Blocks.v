@@ -71,6 +71,8 @@ Local Ltac2 rec specialize_command term :=
   let reduced := eval cbv beta iota delta [
     atCurrentTarget BlockExecution.runWith BlockExecution.run BlockExecution.execute BlockExecution.Targets
     BlockExecution.pureLet BlockExecution.give BlockExecution.allocate BlockExecution.assign
+    BlockExecution.writeCell BlockExecution.writePair BlockExecution.assignTargets
+    BlockExecution.bindAtType BlockExecution.bindBlock BlockExecution.yieldValue ActionSequencing.pureTerminal
     BlockExecution.finish BlockExecution.breakLoop BlockExecution.continueLoop
     BlockExecution.leaveScope BlockExecution.followBranch BlockExecution.branchTargets
     BlockExecution.branchPlace BlockExecution.jumpType BlockExecution.Iterating
@@ -79,7 +81,7 @@ Local Ltac2 rec specialize_command term :=
     ActionSequencing.capturedInput ActionSequencing.localValue
     ActionSequencing.pureOperand ActionSequencing.runOperand ActionSequencing.operandValue
     LocalState.read LocalState.load LocalState.store LocalState.earlierSlot LocalState.newestSlot
-    FiniteIteration.loopThen FiniteIteration.forCursor FiniteIteration.forEach
+    FiniteIteration.loopThen FiniteIteration.forCursor
     FiniteIteration.buildList FiniteIteration.buildStepped FiniteIteration.buildInterval
     FiniteIteration.listSource FiniteIteration.rangeSource FiniteIteration.steppedSource
     FiniteIteration.cursorBuilder BranchSelection.wholeBranch BranchSelection.namedConditionWithOperand
@@ -251,8 +253,8 @@ Notation "'have' x : T := e ; rest" :=
    rest custom do_statements at level 200, only parsing).
 
 Notation "x := e ; rest" :=
-  (ActionSequencing.assignWith (localAddress x) (bindingFor e) rest)
-  (in custom do_statement at level 200, x constr at level 200, e constr at level 200,
+  (BlockExecution.assignTargets ltac2:(StatementOperands.assignment_targets x) (bindingFor e) rest)
+  (in custom do_statement at level 200, x constr at level 99, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'do' '{' body '}'" := body

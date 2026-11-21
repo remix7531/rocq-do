@@ -1,0 +1,7 @@
+Id.run do {
+  let first : Count <- fromNat n;
+  let second <- fromNat (first + 2);
+  let mut total : Count <- fromNat second;
+  total : _ := first + total;
+  return total;
+}

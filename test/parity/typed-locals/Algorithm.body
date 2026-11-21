@@ -1,0 +1,7 @@
+do {
+  let seed : Count <- fetch 1;
+  let mut value : Count <- fetch (seed + 1);
+  value : Count <- fetch (value + 1);
+  value : Count := value + seed;
+  return value;
+}

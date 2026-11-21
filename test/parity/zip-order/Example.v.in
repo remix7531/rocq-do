@@ -17,3 +17,16 @@ Definition reject (n : nat) : Logged (list nat) := mkEitherT (mkState (fun xs =>
 Example failing : runState (unEitherT (zipper reject)) [] = (inl 2, [2]) := eq_refl.
 Definition emptyCollect (n : nat) : Trace (list nat) := mkState (fun xs => ([], xs ++ [n])).
 Example empty : runState (zipper emptyCollect) [] = (0, [2; 1]) := eq_refl.
+
+Definition fourCollections {M} {operations : Monad M} (collect : nat -> M (list nat)) : M nat :=
+@FourCollections@
+.
+Example four_order : runState (fourCollections traceCollect) [] = (1234, [2; 3; 4; 1]) := eq_refl.
+Example four_empty : runState (fourCollections emptyCollect) [] = (0, [2; 3; 4; 1]) := eq_refl.
+
+Definition witnessed (xs : list nat) (x : nat) (_ : In x xs) := x.
+Definition memberZip (values : list nat) : nat :=
+@MemberZip@
+.
+Example truncated : memberZip [7; 8; 9] = 41 := eq_refl.
+Example zero_rows : memberZip [] = 0 := eq_refl.

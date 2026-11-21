@@ -1,0 +1,4 @@
+do {
+  withInput before (<- fetch) (fun x => do<- { return (<- record x); });
+  return 99;
+}

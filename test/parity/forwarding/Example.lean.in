@@ -43,3 +43,63 @@ private def multipleForwardedLocals {m : Type -> Type} [Monad m]
     (twice : {A : Type} -> m A -> m A) (emit : Nat -> m Unit) : m (Prod Nat Nat) :=
 @MultipleForwardedLocals@
 #guard Id.run ((multipleForwardedLocals (m := Trace) replay emit).run []) == ((3, 6), [9, 7, 9])
+
+class CallMarker where witness : Unit
+instance : CallMarker where witness := ()
+def withInput {M : Type -> Type} [Monad M] {A} (before : M Unit) (n : Nat)
+    (callback : Nat -> M A) [CallMarker] : M A := do
+  before
+  let _ <- callback n
+  callback (n + 1)
+def eagerWrapper {M : Type -> Type} [Monad M]
+    (before : M Unit) (fetch : M Nat) (record : Nat -> M Nat) : M Nat :=
+@EagerWrapper@
+
+abbrev Logged := ExceptT Nat Trace
+def step {A} (event : Nat) (outcome : Except Nat A) : Logged A := do
+  modify (fun log => log ++ [event])
+  match outcome with
+  | .ok a => return a
+  | .error error => throw error
+def runWrapper (entry : Logged Unit) (producer : Logged Nat) :=
+  ((eagerWrapper entry producer (fun n => step n (.ok n))).run).run []
+#guard match runWrapper (step 2 (.ok ())) (step 1 (.ok 7)) with
+  | (.ok 8, [1, 2, 7, 8]) => true
+  | _ => false
+#guard match runWrapper (step 2 (.ok ())) (step 1 (.error 31)) with
+  | (.error 31, [1]) => true
+  | _ => false
+#guard match runWrapper (step 2 (.error 32)) (step 1 (.ok 7)) with
+  | (.error 32, [1, 2]) => true
+  | _ => false
+
+def eagerMutable {M : Type -> Type} [Monad M]
+    (before : M Unit) (fetch : M Nat) (record : Nat -> M Nat) : M Nat :=
+@EagerMutable@
+#guard match ((eagerMutable (step 2 (.ok ())) (step 1 (.ok 7)) (fun n => step n (.ok n))).run).run [] with
+  | (.ok 11, [1, 2, 10, 11]) => true
+  | _ => false
+
+example (_wrapper : Option Nat -> Option Nat) : True := by
+  fail_if_success
+    have : Option Nat :=
+@FixedResult@
+  trivial
+
+example (_wrapper : {A : Type} -> Option A -> Nat -> Option A) : True := by
+  fail_if_success
+    have : Option Nat :=
+@CallbackBeforeArgument@
+  trivial
+
+example (_wrapper : {A : Type} -> List A -> Option A -> Option A) : True := by
+  fail_if_success
+    have : Option Nat :=
+@ResultInInput@
+  trivial
+
+example (_wrapper : {A : Type} -> (A -> Option A) -> Option A) : True := by
+  fail_if_success
+    have : Option Nat :=
+@ResultInCallbackInput@
+  trivial

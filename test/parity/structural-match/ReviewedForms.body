@@ -1,0 +1,17 @@
+Id.run do {
+  let mut score := 0;
+  match eqn : flag with
+  | true => { score := onTrue flag eqn; }
+  | false => { score := onFalse flag eqn; };
+  match flag, second, third with
+  | true, false, true => { score := score + 4; }
+  | _, _, _ => { score := score + 8; };
+  match flag with
+  | true | false => { score := score + 16; };
+  match (dependent := false) second with
+  | true => { score := score + 32; }
+  | false => { score := score + 64; };
+  match (dependent := true) (motive := Truth -> Count) third with
+  | true => { return score + 128; }
+  | false => { return score + 256; };
+}

@@ -1,0 +1,8 @@
+do {
+  let mut (x, y) <- pairAction;
+  (x, y) := (y, x);
+  (x, y) <- replacePair x y;
+  let mut (some n) <- choice | do { let z <- fallback; return z; };
+  n := n + x;
+  return n + y;
+}

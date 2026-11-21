@@ -145,3 +145,29 @@ Local Ltac2 local_address operand :=
 
 Notation "'localAddress' x" := (ltac2:(local_address x))
   (at level 1, x at level 0, only parsing).
+
+Ltac2 assignment_targets operand :=
+  let seen := { contents := [] } in
+  let rec value_type target :=
+    lazy_match! target with
+    | (?left, ?right) =>
+      let a := value_type left in let b := value_type right in constr:(($a * $b)%type)
+    | _ => lazy_match! (Constr.type target) with
+      | LocalState.Address _ ?value => value
+      | _ => Control.throw_invalid_argument "Assignment needs a mutable local in this block."
+      end
+    end in
+  let rec build target :=
+    lazy_match! target with
+    | (?left, ?right) =>
+      let a := value_type left in let b := value_type right in
+      refine '(@BlockExecution.writePair _ _ _ $a $b _ _);
+      Control.dispatch [(fun () => build left); (fun () => build right)]
+    | _ =>
+      if List.mem Constr.equal target (seen.(contents)) then
+        Control.throw_invalid_argument "A simultaneous assignment requires distinct targets."
+      else ();
+      seen.(contents) := target :: seen.(contents);
+      exact (BlockExecution.writeCell (localAddress $target))
+    end in
+  build (Constr.pretype operand).

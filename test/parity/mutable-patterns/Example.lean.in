@@ -1,0 +1,55 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Logged := ExceptT Nat (StateM (List Nat))
+def fetch (code failAt : Nat) (v : A) : Logged A := do
+  modify (fun log => log ++ [code])
+  if code == failAt then throw code
+  return v
+
+def program (pairAction : Logged (Prod Nat Nat)) (replacePair : Nat -> Nat -> Logged (Prod Nat Nat))
+    (choice : Logged (Option Nat)) (fallback : Logged Nat) : Logged Nat :=
+@BODY@
+def observe (failAt : Nat) (choice : Option Nat) :=
+  Id.run (((program (fetch 1 failAt (4, 9)) (fun x y => fetch 2 failAt (x, 2 * x + y))
+    (fetch 3 failAt choice) (fetch 4 failAt 99)).run).run [])
+example : observe 0 (some 1) = (.ok 32, [1, 2, 3]) := rfl
+example : observe 0 none = (.ok 99, [1, 2, 3, 4]) := rfl
+example : observe 2 none = (.error 2, [1, 2]) := rfl
+example : observe 3 none = (.error 3, [1, 2, 3]) := rfl
+example : observe 4 none = (.error 4, [1, 2, 3, 4]) := rfl
+
+def purePattern (pair : Prod Nat Nat) (choice : Option Nat) (fallback : Nat) : Nat :=
+@PurePattern@
+#guard purePattern (4, 9) (some 1) 99 == 23
+#guard purePattern (4, 9) none 99 == 99
+
+def actionFallback (choice : Option Nat) (fallback : Logged Nat) : Logged Nat :=
+@ActionFallback@
+example : (actionFallback (some 3) (fetch 4 4 99)).run.run [] = (.ok 23, []) := rfl
+example : (actionFallback none (fetch 4 4 99)).run.run [] = (.error 4, [4]) := rfl
+
+inductive Packet where
+  | packed (first second : Nat)
+open Packet (packed)
+def constructor (input : Packet) (make : Nat -> Nat -> Logged Packet) : Logged Nat :=
+@Constructor@
+example : (constructor (packed 1 2) (fun x y => fetch 7 0 (packed x y))).run.run [] =
+  (.ok 21, [7]) := rfl
+
+def threeAssignments : Nat :=
+@ThreeAssignments@
+#guard threeAssignments == 312
+
+inductive Mixed where
+  | mixed (value : Nat) (flag : Bool)
+open Mixed (mixed)
+def invertFlag (flag : Bool) := !flag
+def mixedConstructor (input : Mixed) : Nat :=
+@MixedConstructor@
+#guard mixedConstructor (mixed 4 false) == 5
+#guard mixedConstructor (mixed 4 true) == 0
+
+def parenthesized (emit : Nat -> Logged Unit) : Logged Nat :=
+@Parenthesized@
+example : (parenthesized (fun n => fetch n 0 ())).run.run [] = (.ok 3, [7]) := rfl

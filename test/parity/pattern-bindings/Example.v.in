@@ -63,6 +63,16 @@ Example nested_results : map nestedFields [Some (Some 3); Some (Some 4); Some No
 
 Fail Definition badPure (input : bool) : nat := Id.run do { let treu := input | return 0; return 1; }.
 Fail Definition badBind (input : option bool) : option nat := do { let treu <- input | return 0; return 1; }.
+Inductive Box := box (flag : bool).
+Fail Definition redundantField (input : Box) : nat := Id.run do {
+  let box treu := input | return 0;
+  return 1;
+}.
+Definition refutableField (input : Box) : nat := Id.run do {
+  let box true := input | return 0;
+  return 1;
+}.
+Example singleton_constructor_mismatch : refutableField (box false) = 0 := eq_refl.
 Fail Definition badCondition (input : bool) : nat := Id.run do {
   if let treu := input then { return 1; } else { return 0; };
 }.

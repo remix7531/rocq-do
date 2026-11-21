@@ -1,0 +1,7 @@
+do {
+  let mut total := 0;
+  for a in (<- collect 1), b in (<- collect 2), c in (<- collect 3), d in (<- collect 4) do {
+    total := total + 1000 * a + 100 * b + 10 * c + d;
+  };
+  return total;
+}

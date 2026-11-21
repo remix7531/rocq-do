@@ -8,26 +8,6 @@ From Stdlib Require Import List PeanoNat.
 From Do.Semantics Require Import BlockExecution.
 From Do.Semantics Require Import ActionSequencing.
 
-(* The tail and the code after the loop are separate continuations. Break picks
-   the latter immediately. Return can discard both, including in nested loops. *)
-Fixpoint traverse {Index State Result}
-    (body : Index -> State -> (State -> Result) -> (State -> Result) -> Result)
-    (indices : list Index) (cells : State) (after : State -> Result) : Result :=
-  match indices with
-  | nil => after cells
-  | cons index remaining => body index cells
-      (fun updated => traverse body remaining updated after) after
-  end.
-
-Definition forEach {place State Result Index} (values : State -> list Index)
-    (body : Index -> Command Iterating State Result) (rest : Command place State Result)
-    : Command place State Result :=
-  command (fun initial target =>
-    let step i cells next leave := execute (body i) cells (fun jump =>
-      match jump with Some Break => leave | None | Some Continue => next end) in
-    traverse step (values initial) initial (fun cells => execute rest cells target)).
-Arguments forEach {place State Result Index} & values body rest.
-
 Definition loopThen {place State Result}
     (loop : Command place State Result -> Command place State Result)
     (rest : Command place State Result) : Command place State Result := loop rest.
@@ -74,9 +54,8 @@ Fixpoint zipCursors {A B} (left : Cursor A) (right : Cursor B) {struct left} : C
   | _, _ => exhausted
   end.
 
-Definition zipRightFirst {A B} (right : Cursor B) (left : Cursor A) :=
-  zipCursors left right.
-
+(* The tail and the code after the loop are separate continuations. Break picks
+   the latter immediately. Return can discard both, including in nested loops. *)
 Fixpoint traverseCursor {Index State Result}
     (body : Index -> State -> (State -> Result) -> (State -> Result) -> Result)
     (items : Cursor Index) (cells : State) (after : State -> Result) : Result :=
@@ -134,12 +113,12 @@ Definition steppedSource (first past stride : nat) (positive : 0 < stride)
 (* The witness refers to the collection evaluated at loop entry. Updates to a
    local used in that expression cannot change which collection it belongs to. *)
 Local Fixpoint members {A} (whole remaining : list A) :
-    incl remaining whole -> list {x : A | In x whole} :=
+    incl remaining whole -> Cursor {x : A | In x whole} :=
   match remaining with
-  | nil => fun _ => nil
+  | nil => fun _ => exhausted
   | cons x tail => fun included =>
-      cons (exist _ x (included x (or_introl eq_refl)))
-        (members whole tail (fun y proof => included y (or_intror proof)))
+      yieldItem (exist _ x (included x (or_introl eq_refl)))
+        (fun _ => members whole tail (fun y proof => included y (or_intror proof)))
   end.
 
 Definition forMembersWithOperand {place State Result A} (operand : State -> OperandPlan Result (list A))
@@ -151,7 +130,7 @@ Definition forMembersWithOperand {place State Result A} (operand : State -> Oper
     runOperand plan (fun values =>
       let xs := operandValue plan values in
       let items := members xs xs (incl_refl xs) in
-      execute (forEach (fun _ => items)
+      execute (forCursor items
         (fun item => body initial values (proj1_sig item) (proj2_sig item)) rest) initial target)).
 Arguments forMembersWithOperand {place State Result A} & operand body rest.
 
@@ -161,8 +140,18 @@ Definition forMembersWithInitializer {place State Result A} (source : Initialize
   bindInitializer source (fun input =>
     let xs := localValue source input in
     let items := members xs xs (incl_refl xs) in
-    forEach (fun _ => items) (fun item => body input (proj1_sig item) (proj2_sig item)) rest).
+    forCursor items (fun item => body input (proj1_sig item) (proj2_sig item)) rest).
 Arguments forMembersWithInitializer {place State Result A} & source body rest.
+
+Definition forMembersZipped {place State Result A B} (secondary : Cursor B)
+    (source : Initializer place State Result (list A))
+    (body : forall input x, In x (localValue source input) -> B -> Command Iterating State Result)
+    (rest : Command place State Result) : Command place State Result :=
+  bindInitializer source (fun input =>
+    let xs := localValue source input in
+    forCursor (zipCursors (members xs xs (incl_refl xs)) secondary)
+      (fun pair => body input (proj1_sig (fst pair)) (proj2_sig (fst pair)) (snd pair)) rest).
+Arguments forMembersZipped {place State Result A B} & secondary source body rest.
 
 Definition forMembers {place State Result A} (values : State -> list A)
     (body : forall initial x, In x (values initial) -> Command Iterating State Result)

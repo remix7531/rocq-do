@@ -117,6 +117,15 @@ Definition sequence {M} {operations : Monad M} {place State Result}
 Definition TerminalValue (place : Place) (Result : Type) : Type :=
   match place with Returning => Result | Body _ => unit | Binding _ Value => Value end.
 
+Definition pureTerminal {place State Result} :
+    (State -> TerminalValue place Result) -> Command place State Result :=
+  match place as p return (State -> TerminalValue p Result) -> Command p State Result with
+  | Returning => give
+  | Body _ => fun value => pureLet value (fun _ => finish)
+  | Binding _ _ => fun value => pureLet value yieldValue
+  end.
+Arguments pureTerminal {place State Result} & _.
+
 Definition terminal {M} {operations : Monad M} {State Result} {place : Place} :
     (State -> M (TerminalValue place Result)) -> Command place State (M Result) :=
   match place as p return (State -> M (TerminalValue p Result)) -> Command p State (M Result) with

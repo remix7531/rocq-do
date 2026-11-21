@@ -14,6 +14,52 @@ Local Definition atDeclaration {State Value} (cells : State) (operand : State ->
   operand cells.
 Arguments atDeclaration {State Value} & cells operand.
 
+Notation "'let' x : T <- action ; rest" :=
+  (BlockExecution.bindAtType (readOperand T) (fun _ => action)
+    (fun _ x => freshLocal (fun x : unit => tt) in rest))
+  (in custom do_statement at level 200, x constr at level 0 as name, T constr at level 200,
+   action custom do_action_operand at level 0, rest custom do_statements at level 200, only parsing).
+
+Notation "'let' 'mut' x : T <- action ; rest" :=
+  (BlockExecution.bindAtType (readOperand T) (fun _ => action)
+    (fun _ value => BlockExecution.allocate (fun _ => value) (ownedMutable x in rest)))
+  (in custom do_statement at level 200, x ident, T constr at level 200,
+   action custom do_action_operand at level 0, rest custom do_statements at level 200, only parsing).
+
+Notation "x : T <- action ; rest" :=
+  (BlockExecution.bindAtType (readOperand T) (fun _ => action)
+    (fun _ value => BlockExecution.assign (localAddress x) (fun _ => value) rest))
+  (in custom do_statement at level 200, x constr at level 99, T constr at level 200,
+   action custom do_action_operand at level 0, rest custom do_statements at level 200, only parsing).
+
+Notation "x : T := e ; rest" :=
+  (withOperand (e : T) (fun value => BlockExecution.assign (localAddress x) (fun _ => value) rest))
+  (in custom do_statement at level 200, x constr at level 99, T constr at level 200,
+   e constr at level 200, rest custom do_statements at level 200, only parsing).
+
+Local Definition anonymousHave {A : Type} (value : A) := value.
+
+Local Ltac2 rec last_have hypotheses :=
+  match hypotheses with
+  | [] => Control.throw_invalid_argument "No anonymous have is in scope."
+  | (_, definition, _) :: earlier =>
+    match definition with
+    | Some term => lazy_match! term with
+      | @anonymousHave _ ?value => exact $value
+      | _ => last_have earlier
+      end
+    | None => last_have earlier
+    end
+  end.
+
+Abbreviation this := (ltac2:(last_have (List.rev (Control.hyps ())))) (only parsing).
+
+Notation "'have' : T := e ; rest" :=
+  (freshLocal (fun this : unit => tt) in
+    withOperand (e : T) (fun value => let last := anonymousHave value in rest))
+  (in custom do_statement at level 200, T constr at level 200, e constr at level 200,
+   rest custom do_statements at level 200, only parsing).
+
 Notation "'let' ( x , y ) := e ; rest" :=
   (withOperand e (fun pair => patternScope let '(x, y) := pair in patternBody rest))
   (in custom do_statement at level 200, x pattern at level 200, y pattern at level 200,
@@ -36,16 +82,14 @@ Notation "'break'" := BlockExecution.breakLoop (in custom do_pattern_exit at lev
 
 Notation "'continue'" := BlockExecution.continueLoop (in custom do_pattern_exit at level 0, only parsing).
 
+Notation "action" := action
+  (in custom do_pattern_exit at level 200, action custom do_action_operand at level 0, only parsing).
+
 Notation "'let' ( p ) := e | fallback ; rest" :=
   (withOperand e
     (fun value => patternScope match value with p => patternBody rest | _ => fallback end))
   (in custom do_statement at level 200, p pattern at level 200, e constr at level 200,
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
-
-Local Definition constructorCase {A Result Constructor Arm} (value : A) (constructor : Constructor)
-    (select : let target := constructor in A -> Arm -> Result -> Result)
-    (success : Arm) (failure : Result) : Result := select value success failure.
-Arguments constructorCase {A Result Constructor Arm} & value constructor select success failure.
 
 (* The declaration name and the constructor share the same grammar prefix.
    Generate a kernel match after resolving that name against the scrutinee. *)
@@ -84,7 +128,7 @@ Local Ltac constructor_case :=
   end.
 
 Local Notation "'selectConstructor' value ctor success failure" :=
-  (constructorCase value ctor ltac2:(ltac1:(constructor_case)) success failure)
+  (MatchCases.constructorCase value ctor ltac2:(ltac1:(constructor_case)) success failure)
   (at level 1, value at level 0, ctor at level 0, success at level 0, failure at level 0, only parsing).
 
 Notation "'let' p := e | fallback ; rest" :=
@@ -115,29 +159,86 @@ Notation ":= e" := (fun rest => withOperand e rest)
 Notation "<- action" := (BlockExecution.bindBlock action)
   (in custom do_pattern_source at level 200, action custom do_action_operand at level 0, only parsing).
 
+Local Ltac2 rec allocate_fields names rest :=
+  match names with
+  | [] => exact $preterm:rest
+  | name :: more =>
+    let saved := Fresh.in_goal @fieldValue in
+    Std.rename [(name, saved)];
+    let value := Control.hyp saved in
+    apply (BlockExecution.allocate (fun _ => $value));
+    Std.intro (Some name) None;
+    Std.intro None None;
+    let address := Control.hyp name in
+    let binder := Constr.Binder.make (Some name) constr:(unit) in
+    let token := Constr.Unsafe.make (Constr.Unsafe.Lambda binder (Constr.Unsafe.make (Constr.Unsafe.Rel 1))) in
+    Std.pose None constr:(LocalState.register $address $token);
+    allocate_fields more rest
+  end.
+
+Local Ltac2 mutable_fields rest :=
+  let rec collect hypotheses fields :=
+    match hypotheses with
+    | [] => Control.throw_invalid_argument "Missing mutable pattern boundary."
+    | (name, definition, _) :: earlier =>
+      match definition with
+      | None => collect earlier (name :: fields)
+      | Some term =>
+        if Constr.equal term constr:(StatementOperands.patternBoundary) then allocate_fields fields rest
+        else collect earlier fields
+      end
+    end in
+  collect (List.rev (Control.hyps ())) [].
+
+Notation "'let' 'mut' ( x , y ) source ; rest" :=
+  (ActionSequencing.withBinding source (fun value => patternScope
+    match value with (x, y) => patternBody ltac2:(mutable_fields rest) end))
+  (in custom do_statement at level 200, x pattern at level 200, y pattern at level 200,
+   source custom do_pattern_source at level 200, rest custom do_statements at level 200, only parsing).
+
+Notation "'let' 'mut' ( p ) source | fallback ; rest" :=
+  (ActionSequencing.withBinding source (fun value => patternScope
+    match value with p => patternBody ltac2:(mutable_fields rest) | _ => fallback end))
+  (in custom do_statement at level 200, p pattern at level 200, source custom do_pattern_source at level 200,
+   fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
+
+Notation "'let' 'mut' ( p ) source ; rest" :=
+  (ActionSequencing.withBinding source (fun value => patternScope
+    match value with p => patternBody ltac2:(mutable_fields rest) end))
+  (in custom do_statement at level 200, p pattern at level 200, source custom do_pattern_source at level 200,
+   rest custom do_statements at level 200, only parsing).
+
+Notation "'let' ( p ) := e ; rest" :=
+  (withOperand e (fun value => patternScope match value with p => patternBody rest end))
+  (in custom do_statement at level 200, p pattern at level 200, e constr at level 200,
+   rest custom do_statements at level 200, only parsing).
+
+Notation "'let' ( p ) <- action ; rest" :=
+  (BlockExecution.bindBlock action (fun value => patternScope match value with p => patternBody rest end))
+  (in custom do_statement at level 200, p pattern at level 200, action custom do_action_operand at level 0,
+   rest custom do_statements at level 200, only parsing).
+
 Local Notation "'fieldPattern' p => body" :=
   (fun field => patternScope match true, field with
    | true, p => patternBody body | _, _ => ltac2:(intros; exact None) end)
   (at level 200, p constr at level 0 as pattern, body at level 200, only parsing).
 
-Local Definition orFallback {R} (selected : option R) (fallback : R) :=
-  match selected with Some value => value | None => fallback end.
-Arguments orFallback {R} & selected fallback.
-
-Local Notation "'patternResult' matchResult 'otherwise' fallback" := (orFallback matchResult fallback)
-  (at level 200, matchResult at level 0, fallback at level 200, only parsing).
+Local Notation "'patternResult' value => selected 'otherwise' fallback" :=
+  (exhaustive (MatchCases.firstMatch (fun value => selected)
+    (MatchCases.firstMatch (fun _ => MatchCases.matched fallback) (fun _ => None))))
+  (at level 200, value name, selected at level 0, fallback at level 200, only parsing).
 
 Notation "'let' ctor x .. y source | fallback ; rest" :=
-  (ActionSequencing.withBinding source (fun value =>
-    patternResult (selectConstructor value ctor (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None)
+  (ActionSequencing.withBinding source (patternResult value =>
+    (selectConstructor value ctor (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None)
       otherwise fallback))
   (in custom do_statement at level 200, ctor constr at level 0, x constr at level 0 as pattern,
    y constr at level 0 as pattern, source custom do_pattern_source at level 200,
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ctor ( nested x .. y ) := e | fallback ; rest" :=
-  (withOperand e (fun value =>
-    patternResult (selectConstructor value ctor (fun field =>
+  (withOperand e (patternResult value =>
+    (selectConstructor value ctor (fun field =>
       selectConstructor field nested (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None) None)
       otherwise fallback))
   (in custom do_statement at level 200, ctor constr at level 0, nested constr at level 0,
@@ -146,8 +247,8 @@ Notation "'let' ctor ( nested x .. y ) := e | fallback ; rest" :=
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ctor ( nested x .. y ) <- action | fallback ; rest" :=
-  (BlockExecution.bindBlock action (fun value =>
-    patternResult (selectConstructor value ctor (fun field =>
+  (BlockExecution.bindBlock action (patternResult value =>
+    (selectConstructor value ctor (fun field =>
       selectConstructor field nested (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None) None)
       otherwise fallback))
   (in custom do_statement at level 200, ctor constr at level 0, nested constr at level 0,
@@ -156,8 +257,8 @@ Notation "'let' ctor ( nested x .. y ) <- action | fallback ; rest" :=
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ctor ( nested x .. y ) a .. b source | fallback ; rest" :=
-  (ActionSequencing.withBinding source (fun value =>
-    patternResult (selectConstructor value ctor (fun field => fieldPattern a => .. (fieldPattern b =>
+  (ActionSequencing.withBinding source (patternResult value =>
+    (selectConstructor value ctor (fun field => fieldPattern a => .. (fieldPattern b =>
       selectConstructor field nested (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None) ..) None)
       otherwise fallback))
   (in custom do_statement at level 200, ctor constr at level 0, nested constr at level 0,

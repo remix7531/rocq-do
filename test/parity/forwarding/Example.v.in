@@ -3,7 +3,7 @@
 
 From Stdlib Require Import List.
 From ExtLib.Structures Require Import Monad.
-From ExtLib.Data.Monads Require Import StateMonad.
+From ExtLib.Data.Monads Require Import StateMonad OptionMonad.
 From Do Require Import Notation.
 Import ListNotations.
 
@@ -87,3 +87,47 @@ Fail Definition two_forwarded_arguments (combine : forall {A}, Trace A -> Trace 
 
 Fail Definition callback_outside_statement (wrap : (nat -> Trace nat) -> Trace nat) : Trace nat :=
   do { return wrap (fun n => do<- { return n; }); }.
+
+Class CallMarker := witness : unit.
+#[local] Instance marker : CallMarker := tt.
+Definition withInput {M : Type -> Type} {operations : Monad M} {A}
+    (before : M unit) (n : nat) (callback : nat -> M A) {dictionary : CallMarker} :=
+  bind before (fun _ => bind (callback n) (fun _ => callback (S n))).
+Definition eagerWrapper {M : Type -> Type} {operations : Monad M}
+    (before : M unit) (fetch : M nat) (record : nat -> M nat) : M nat :=
+@EagerWrapper@
+.
+
+From ExtLib.Data.Monads Require Import EitherMonad.
+Definition Logged := eitherT nat Trace.
+Definition step {A} (event : nat) (outcome : nat + A) : Logged A :=
+  mkEitherT (mkState (fun log => (outcome, log ++ [event]))).
+Definition runWrapper (entry : Logged unit) (producer : Logged nat) :=
+  runState (unEitherT (eagerWrapper entry producer (fun n => step n (inr n)))) [].
+Example replay_input_once : runWrapper (step 2 (inr tt)) (step 1 (inr 7)) =
+  (inr 8, [1; 2; 7; 8]) := eq_refl.
+Example producer_failure : runWrapper (step 2 (inr tt)) (step 1 (inl 31)) =
+  (inl 31, [1]) := eq_refl.
+Example wrapper_failure : runWrapper (step 2 (inl 32)) (step 1 (inr 7)) =
+  (inl 32, [1; 2]) := eq_refl.
+
+Definition eagerMutable {M : Type -> Type} {operations : Monad M}
+    (before : M unit) (fetch : M nat) (record : nat -> M nat) : M nat :=
+@EagerMutable@
+.
+Example callback_reads_updated_cells :
+  runState (unEitherT (eagerMutable (step 2 (inr tt)) (step 1 (inr 7)) (fun n => step n (inr n)))) [] =
+  (inr 11, [1; 2; 10; 11]) := eq_refl.
+
+Fail Definition fixed_result (_wrapper : option nat -> option nat) : option nat :=
+@FixedResult@
+.
+Fail Definition callback_before_argument (_wrapper : forall {A}, option A -> nat -> option A) : option nat :=
+@CallbackBeforeArgument@
+.
+Fail Definition result_in_input (_wrapper : forall {A}, list A -> option A -> option A) : option nat :=
+@ResultInInput@
+.
+Fail Definition result_in_callback_input (_wrapper : forall {A}, (A -> option A) -> option A) : option nat :=
+@ResultInCallbackInput@
+.

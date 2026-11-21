@@ -46,6 +46,21 @@ Example annotated_monadic_return :
   (do { return (None : option nat); } : option (option nat)) = Some None.
 Proof. reflexivity. Qed.
 
+Definition inferFinal (supply : nat -> option nat) :=
+@InferFinal@
+.
+Definition inferBind (supply : nat -> option nat) :=
+@InferBind@
+.
+Definition inferPrefix (ping : option unit) :=
+@InferPrefix@
+.
+Example inferred_final_action : inferFinal (@Some nat) = Some 3 := eq_refl.
+Example inferred_bind : inferBind (@Some nat) = Some 7 := eq_refl.
+Example inferred_sequence : inferPrefix (Some tt) = Some 5 := eq_refl.
+Example inferred_failure : inferPrefix None = None := eq_refl.
+Fail Definition unconstrained_monad := do { return 3; }.
+
 Fail Definition unresolved_return : option nat := do {
   let _value <- Some 1;
   return (_ : nat);

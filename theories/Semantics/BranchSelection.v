@@ -38,6 +38,15 @@ Definition namedConditionWithInitializer {place State Result} (source : Initiali
     end).
 Arguments namedConditionWithInitializer {place State Result} & source decision yes no.
 
+Definition equationBranch {place State Result Value} {source : Initializer place State Result Value}
+    (input : LocalInput place State Result Value source) (observed : Value) :=
+  localValue source input = observed -> Command place State Result.
+
+Definition matchWithEquation {place State Result Value} (source : Initializer place State Result Value)
+    (arms : forall input observed, @equationBranch _ _ _ _ source input observed) :=
+  bindInitializer source (fun input => arms input (localValue source input) eq_refl).
+Arguments matchWithEquation {place State Result Value} & source arms.
+
 Definition namedCondition {place State Result} (P : State -> Prop)
     (decision : forall cells, {P cells} + {~ P cells})
     (yes : forall cells, P cells -> Command place State Result)
@@ -48,8 +57,20 @@ Arguments namedCondition {place State Result} & P decision yes no.
 
 Module MatchCases.
 
+  Inductive Context (place : Place) (State : Type) := context.
+  Definition withContext {place State Result} (body : Context place State -> Command place State Result) :=
+    body (context place State).
+  Arguments withContext {place State Result} & body.
+  Definition atResult {place State} (_ : Context place State) (Result : Type) :=
+    Command place State Result.
+
   Definition matched {A} (value : A) := Some value.
   Arguments matched {A} & value.
+
+  Definition constructorCase {A Result Constructor Arm} (value : A) (constructor : Constructor)
+      (select : let target := constructor in A -> Arm -> Result -> Result)
+      (success : Arm) (failure : Result) : Result := select value success failure.
+  Arguments constructorCase {A Result Constructor Arm} & value constructor select success failure.
 
   Definition present {A} (choice : option A) : Prop :=
     match choice with Some _ => True | None => False end.

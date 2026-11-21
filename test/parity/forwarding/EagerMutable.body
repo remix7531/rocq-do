@@ -1,0 +1,5 @@
+do {
+  let mut offset := 1;
+  withInput before (<- do { offset := 3; fetch; }) (fun n => do<- { return (<- record (offset + n)); });
+  return 99;
+}

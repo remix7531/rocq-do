@@ -1,0 +1,67 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Data.Monads Require Import StateMonad EitherMonad.
+From Do Require Import Notation.
+Import ListNotations.
+Abbreviation some := Some.
+Definition Logged := eitherT nat (state (list nat)).
+Definition fetch {A} (code failAt : nat) (v : A) : Logged A :=
+  mkEitherT (mkState (fun log => (if Nat.eqb failAt code then inl code else inr v, log ++ [code]))).
+
+Definition program (pairAction : Logged (nat * nat)) (replacePair : nat -> nat -> Logged (nat * nat))
+    (choice : Logged (option nat)) (fallback : Logged nat) : Logged nat :=
+@BODY@
+.
+Definition observe failAt choice :=
+  runState (unEitherT (program (fetch 1 failAt (4, 9))
+    (fun x y => fetch 2 failAt (x, 2 * x + y)) (fetch 3 failAt choice) (fetch 4 failAt 99))) [].
+Example hit : observe 0 (Some 1) = (inr 32, [1; 2; 3]) := eq_refl.
+Example miss : observe 0 None = (inr 99, [1; 2; 3; 4]) := eq_refl.
+Example failed_assignment : observe 2 None = (inl 2, [1; 2]) := eq_refl.
+Example failed_match : observe 3 None = (inl 3, [1; 2; 3]) := eq_refl.
+Example failed_fallback : observe 4 None = (inl 4, [1; 2; 3; 4]) := eq_refl.
+
+Definition purePattern (pair : nat * nat) (choice : option nat) (fallback : nat) : nat :=
+@PurePattern@
+.
+Example swapped : purePattern (4, 9) (Some 1) 99 = 23 := eq_refl.
+Example pure_miss : purePattern (4, 9) None 99 = 99 := eq_refl.
+
+Definition actionFallback (choice : option nat) (fallback : Logged nat) : Logged nat :=
+@ActionFallback@
+.
+Example skipped_action : runState (unEitherT (actionFallback (Some 3) (fetch 4 4 99))) [] = (inr 23, []) := eq_refl.
+Example taken_action : runState (unEitherT (actionFallback None (fetch 4 4 99))) [] = (inl 4, [4]) := eq_refl.
+
+Inductive Packet := packed (first second : nat).
+Definition constructor (input : Packet) (make : nat -> nat -> Logged Packet) : Logged nat :=
+@Constructor@
+.
+Example constructor_fields : runState (unEitherT (constructor (packed 1 2)
+  (fun x y => fetch 7 0 (packed x y)))) [] = (inr 21, [7]) := eq_refl.
+
+Definition threeAssignments : nat :=
+@ThreeAssignments@
+.
+Example preserves_inputs : threeAssignments = 312 := eq_refl.
+Inductive Mixed := mixed (value : nat) (flag : bool).
+Definition invertFlag := negb.
+Definition mixedConstructor (input : Mixed) : nat :=
+@MixedConstructor@
+.
+Example changed_flag : mixedConstructor (mixed 4 false) = 5 := eq_refl.
+Example skipped_value : mixedConstructor (mixed 4 true) = 0 := eq_refl.
+
+Definition parenthesized (emit : nat -> Logged unit) : Logged nat :=
+@Parenthesized@
+.
+Example ordinary_parentheses :
+  runState (unEitherT (parenthesized (fun n => fetch n 0 tt))) [] = (inr 3, [7]) := eq_refl.
+
+Fail Definition duplicate_target : nat := Id.run do {
+  let mut x := 1;
+  (x, x) := (2, 3);
+  return x;
+}.

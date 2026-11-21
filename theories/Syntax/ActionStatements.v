@@ -11,9 +11,39 @@ Declare Custom Entry do_action_operand.
 
 Local Set Warnings "-level-0-notation-not-closed".
 
-Notation "e" := (ltac2:(StatementOperands.require_monadic (); first
-  [ apply ActionSequencing.terminal; NestedActions.elaborate_action e
-  | apply ActionSequencing.initializedTerminal; NestedActions.elaborate_initializer e ]))
+Local Ltac2 needs_monad result :=
+  if Constr.is_evar (Std.eval_hnf result) then true
+  else let (monad, _) := NestedActions.result_application result in
+       Constr.is_evar (Std.eval_hnf monad).
+
+(* A concrete action determines the monad even when the caller supplied no
+   result type. Its element and the enclosing return type may differ. *)
+Local Ltac2 infer_monad_from_action state result operand :=
+  let frame := Fresh.in_goal @frame in
+  let reader := Constr.in_context frame state (fun () =>
+    StatementOperands.read_cells (Control.hyp frame);
+    let action := Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+      Constr.Pretype.expected_without_type_constraint operand in exact $action) in
+  lazy_match! (Constr.type reader) with
+  | _ -> ?action =>
+    let (monad, _) := NestedActions.result_application action in
+    let output := open_constr:(_ : Type) in
+    Std.unify result open_constr:($monad $output);
+    (monad, output, reader)
+  end.
+
+Local Ltac2 elaborate_bound_action operand :=
+  lazy_match! goal with
+  | [ |- BlockExecution.Command ?place ?state ?result ] =>
+    if needs_monad result then
+      let (monad, output, reader) := infer_monad_from_action state result operand in
+      exact (@ActionSequencing.terminal $monad _ $state $output $place $reader)
+    else first [ apply ActionSequencing.terminal; NestedActions.elaborate_action operand
+               | apply ActionSequencing.initializedTerminal; NestedActions.elaborate_initializer operand ]
+  end.
+
+Notation "e" := (ltac2:(if StatementOperands.monadic_block () then elaborate_bound_action e
+  else exact (ActionSequencing.pureTerminal (readOperand $preterm:e))))
   (in custom do_action_operand at level 0, e constr at level 200, only parsing).
 
 Notation "'return' e" := (ltac2:(Blocks.elaborate_return_operand e))
@@ -49,8 +79,8 @@ Notation "'let' 'mut' x <- e ; rest" :=
    rest custom do_statements at level 200, only parsing).
 
 Notation "x <- e ; rest" :=
-  (BlockExecution.bindBlock e (fun value => BlockExecution.assign (localAddress x) (fun _ => value) rest))
-  (in custom do_statement at level 200, x constr at level 200, e custom do_action_operand at level 0,
+  (BlockExecution.assignTargets ltac2:(StatementOperands.assignment_targets x) (BlockExecution.bindBlock e) rest)
+  (in custom do_statement at level 200, x constr at level 99, e custom do_action_operand at level 0,
    rest custom do_statements at level 200, only parsing).
 
 Notation "" := None (in custom do_action_tail at level 0, only parsing).
@@ -63,7 +93,7 @@ Notation "rest" := (ltac2:(lazy_match! goal with
 Local Ltac2 statement_action operand :=
   StatementOperands.require_monadic ();
   first [ apply ActionSequencing.ordinary; NestedActions.elaborate_action operand
-        | apply ActionSequencing.forwarded; apply BlockExecution.forwardApplication; ForwardedActions.elaborate_wrapper operand
+        | apply ActionSequencing.forwarded; ForwardedActions.elaborate_wrapper operand
         | apply ActionSequencing.forwarded; apply ActionSequencing.initializedTerminal;
           NestedActions.elaborate_initializer operand ].
 
@@ -71,15 +101,27 @@ Local Ltac2 elaborate_statement operand after :=
   let target := Control.goal () in
   lazy_match! target with
   | BlockExecution.Command ?place ?state ?result =>
-    let (monad, value) := NestedActions.result_application result in
+    let reader := if needs_monad result then
+      Control.plus (fun () => let (_, _, reader) := infer_monad_from_action state result operand in Some reader)
+                   (fun _ => None)
+      else None in
     let tail := Constr.Pretype.pretype Constr.Pretype.Flags.constr_flags
       (Constr.Pretype.expected_oftype constr:(option $target)) after in
+    let (monad, value) := NestedActions.result_application result in
+    let statement () := match reader with
+      | None => statement_action operand
+      | Some reader => exact (ActionSequencing.ordinary $reader)
+      end in
     lazy_match! tail with
-    | None => exact (@ActionSequencing.actionWhole $monad _ $place $state $value ltac2:(statement_action operand))
-    | Some ?rest => exact (@ActionSequencing.actionThen $monad _ $place $state $value $rest ltac2:(statement_action operand))
+    | None => exact (@ActionSequencing.actionWhole $monad _ $place $state $value ltac2:(statement ()))
+    | Some ?rest => exact (@ActionSequencing.actionThen $monad _ $place $state $value $rest ltac2:(statement ()))
     end
   end.
 
 Notation "e ; after" := (ltac2:(elaborate_statement e after))
-  (in custom do_statement at level 200, e constr at level 200,
+  (in custom do_statement at level 200, e constr at level 99,
+   after custom do_action_tail at level 0, only parsing).
+
+Notation "e : T ; after" := (ltac2:(elaborate_statement preterm:($preterm:e : $preterm:T) after))
+  (in custom do_statement at level 200, e constr at level 99, T constr at level 200,
    after custom do_action_tail at level 0, only parsing).

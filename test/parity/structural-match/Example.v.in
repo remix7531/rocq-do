@@ -24,6 +24,16 @@ Definition reordered (input : Reordered true) : nat :=
 .
 Example reordered_value : reordered (reorderedPresent 8) = 8 := eq_refl.
 
+Abbreviation Truth := bool.
+Abbreviation Count := nat.
+Definition onTrue (b : bool) (_ : b = true) := 1.
+Definition onFalse (b : bool) (_ : b = false) := 2.
+Definition reviewedForms (flag second third : bool) : nat :=
+@ReviewedForms@
+.
+Example first_arm : reviewedForms true false true = 213 := eq_refl.
+Example other_arm : reviewedForms false true false = 314 := eq_refl.
+
 Fail Definition misspelled (input : bool) : nat := Id.run do {
   match input with | treu => { return 1; } | false => { return 2; };
 }.

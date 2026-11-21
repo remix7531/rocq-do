@@ -230,7 +230,7 @@ Local Ltac2 compile_initializer place state result source count :=
     let ready := eval cbv beta delta [controlFrame] in $plan in exact $ready) in
   lazy_match! compiled with (fun _ => ?ready) => exact $ready end.
 
-Ltac2 elaborate_control_initializer elaborate :=
+Ltac2 elaborate_initializer_in_frame elaborate :=
   StatementOperands.require_monadic ();
   lazy_match! goal with
   | [ |- ActionSequencing.Initializer ?place ?state ?result ?value ] =>
@@ -243,12 +243,20 @@ Ltac2 elaborate_control_initializer elaborate :=
         let source := Constr.in_context frame state (fun () =>
           let cells := Control.hyp frame in
           StatementOperands.read_cells constr:(controlFrame $scope $cells);
-          let expression := elaborate Constr.Pretype.Flags.open_constr_flags_with_tc
+          let expression := elaborate scope cells close Constr.Pretype.Flags.open_constr_flags_with_tc
             (Constr.Pretype.expected_oftype value) in
           let _ := close () in exact (capturedExpression $expression)) in
         compile_initializer place state result source (close ())) in
       lazy_match! scoped with (fun _ => ?ready) => exact $ready end)
   end.
+
+Ltac2 elaborate_control_initializer elaborate :=
+  elaborate_initializer_in_frame (fun _ _ _ flags expected => elaborate flags expected).
+
+Ltac2 restore_control_addresses () :=
+  let hypotheses := List.rev (Control.hyps ()) in
+  let (scope, _, _, _) := control_context hypotheses in
+  List.iter (restore_address scope) hypotheses.
 
 Ltac2 elaborate_initializer operand := elaborate_control_initializer (fun flags expected =>
   Constr.Pretype.pretype flags expected operand).

@@ -1,0 +1,7 @@
+Id.run do {
+  let mut (mixed n flag) := input;
+  n := n + 1;
+  flag := invertFlag flag;
+  if flag then { return n; };
+  return 0;
+}
