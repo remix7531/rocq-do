@@ -102,7 +102,7 @@ For recursion on tree height, the shared body can test `height = 0` and visit bo
 
 The executable definitions live under `Do.Semantics`. For a range loop whose body always falls through, `FiniteIteration.countFrom_fold` gives an equation with `List.fold_left`. In `ExceptionHandling`, `cleanup_before_loop_exit` and `cleanup_after_return` describe protected exits for the sum monad. The equation `finalize_eitherT_state` describes the finalizer argument, final state and error precedence for arbitrary actions. The sum fixture proves its specification and checks its kernel assumptions. Rocq extraction accepts the resulting Gallina definitions. [Sum proof](test/parity/sum/Example.v.in) [Cleanup equations](theories/Semantics/ExceptionHandling.v)
 
-Import `From Do.Semantics Require Import Equations.` for rewrite lemmas about sequencing, assignment and finite loops. `execute_loop_step` exposes the first iteration, its updated cells and the continuation selected by fallthrough, break or continue. [Command equations](theories/Semantics/Equations.v)
+Import `From Do.Semantics Require Import Equations.` for rewrite lemmas about sequencing, assignment and finite loops. `execute_loop_step` exposes the first iteration, its updated cells and the continuation selected by fallthrough, break or continue. Run `dune build @check-kernel` to audit the notation, equations and proof fixtures for axioms and unsafe declarations. [Command equations](theories/Semantics/Equations.v)
 
 Run `dune build @test/extraction/runtest-rocq` in the development shell to extract the list sum, `readLE` and Poly1305, compile the OCaml output and run the reference vectors. [Extraction declarations](test/extraction/Export.v), [Executable checks](test/extraction/check_extraction.ml)
 

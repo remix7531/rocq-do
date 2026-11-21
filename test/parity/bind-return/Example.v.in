@@ -116,3 +116,18 @@ Definition protectedSequence {M : Type -> Type} {operations : Monad.Monad M}
 @ProtectedSequence@
 .
 Example protectedSequenceReturns : runState (protectedSequence emit) [] = (7, [7; 8]) := eq_refl.
+
+Definition observedUnused : option nat :=
+@Unused@
+.
+Example selectsUnused : observedUnused = Some 3 := eq_refl.
+
+Definition observedUnusedMutable : option unit :=
+@UnusedMutable@
+.
+Example selectsUnusedMutable : observedUnusedMutable = Some tt := eq_refl.
+
+Definition observedUnusedAssignment : option nat :=
+@UnusedAssignment@
+.
+Example selectsUnusedAssignment : observedUnusedAssignment = Some 3 := eq_refl.

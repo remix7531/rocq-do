@@ -92,6 +92,33 @@ Notation "x <- e ; rest" :=
   (in custom do_statement at level 200, x constr at level 99, e custom do_action_operand at level 0,
    rest custom do_statements at level 200, only parsing).
 
+Declare Custom Entry do_direct_return.
+
+Notation "" := (ltac2:(Blocks.elaborate_empty_return ()))
+  (in custom do_direct_return at level 0, only parsing).
+
+Notation "e" := (ltac2:(Blocks.elaborate_return_operand e))
+  (in custom do_direct_return at level 0, e constr at level 200, only parsing).
+
+(* An unconditional return ends the control region. Its unused binder has no
+   element type and its tail may contain names that Lean never resolves. *)
+Notation "'let' x <- 'return' exit ; rest" :=
+  (freshLocal (fun x : unit => tt) in exit)
+  (in custom do_statement at level 200, x constr at level 0 as name, exit custom do_direct_return at level 0,
+   rest custom do_statements at level 200, only parsing).
+
+Notation "'let' 'mut' x <- 'return' exit ; rest" :=
+  (freshLocal (fun x : unit => tt) in exit)
+  (in custom do_statement at level 200, x ident, exit custom do_direct_return at level 0,
+   rest custom do_statements at level 200, only parsing).
+
+Notation "x <- 'return' exit ; rest" :=
+  (ltac2:(let command := Control.goal () in
+    let _ := constr:(ltac2:(StatementOperands.assignment_targets x) : _ -> $command -> $command) in
+    exact $preterm:exit))
+  (in custom do_statement at level 200, x constr at level 99, exit custom do_direct_return at level 0,
+   rest custom do_statements at level 200, only parsing).
+
 Notation "" := None (in custom do_action_tail at level 0, only parsing).
 
 Notation "rest" := (ltac2:(lazy_match! goal with

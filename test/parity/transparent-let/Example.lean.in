@@ -10,7 +10,9 @@ def result : Nat :=
 @BODY@
 #guard result == 10
 #guard (let n := 2; rank n) == 10
-def withEvidence : Nat := Id.run do { let n := 2; have h : n = 2 := rfl; return n; }
+theorem selfEq (n : Nat) : n = n := rfl
+def withEvidence : Nat :=
+@Evidence@
 #guard withEvidence == 2
 def abstractHave : Nat :=
 @AbstractHave@

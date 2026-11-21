@@ -11,7 +11,11 @@ Definition result : nat :=
 .
 Example local_result : result = 10 := eq_refl.
 Example native_result : (let n := 2 in rank n) = 10 := eq_refl.
-Definition withEvidence : nat := Id.run do { let n := 2; have h : n = 2 := eq_refl; return n; }.
+Definition selfEq (n : nat) : n = n := eq_refl.
+Definition withEvidence : nat :=
+@Evidence@
+.
+Example transparent_in_proofs : withEvidence = 2 := eq_refl.
 Definition abstractHave : nat :=
 @AbstractHave@
 .

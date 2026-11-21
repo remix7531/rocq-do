@@ -3,4 +3,18 @@
 
 (alias
  (name runtest-rocq)
- (deps (alias_rec rocq/runtest)))
+ (deps (alias_rec rocq/runtest) (alias check-kernel)))
+
+(alias
+ (name runtest)
+ (deps (alias check-kernel)))
+
+(rule
+ (alias check-kernel)
+ (deps
+  (glob_files_rec ../theories/*.vo)
+  (glob_files rocq/dune)
+  (glob_files rocq/*.vo)
+  (glob_files_rec parity/dune)
+  (glob_files_rec parity/*.vo))
+ (action (run sh %{dep:check-kernel.sh})))

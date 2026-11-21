@@ -93,3 +93,15 @@ def observeIndependent (_ : Bool) : Trace Nat :=
 def protectedSequence {M : Type -> Type} [Monad M] [MonadFinally M] (emit : Nat -> M Unit) : M Nat :=
 @ProtectedSequence@
 #guard Id.run ((protectedSequence emit).run []) == (7, [7, 8])
+
+def observedUnused : Option Nat :=
+@Unused@
+#guard observedUnused == some 3
+
+def observedUnusedMutable : Option Unit :=
+@UnusedMutable@
+#guard observedUnusedMutable == some ()
+
+def observedUnusedAssignment : Option Nat :=
+@UnusedAssignment@
+#guard observedUnusedAssignment == some 3
