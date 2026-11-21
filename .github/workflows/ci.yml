@@ -8,29 +8,26 @@ permissions:
 jobs:
   opam:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        stdlib: ["9.1.0", "9.2.0"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install and test the Rocq package
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/source:ro" rocq/rocq-prover:9.2.0 bash -euc '
-            cp -R /source /tmp/package
-            cd /tmp/package
-            if command -v lean; then
-              echo "The opam installation test requires a switch without Lean." >&2
-              exit 1
-            fi
-            opam update
-            opam pin remove --no-action dune
-            opam install --yes --with-test .
-            opam exec -- sh test/consumer/check.sh "$(opam var lib)/coq/user-contrib"
-          '
+          mkdir "$RUNNER_TEMP/package"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/package"
+          docker run --rm -v "$RUNNER_TEMP/package:/source:ro" docker.io/rocq/rocq-prover@sha256:33926fb3757b2b560c3844157bd64173a26b6d338a256be1ae5eec8df2019025 sh /source/test/consumer/opam-ci.sh "${{ matrix.stdlib }}"
   nix:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - run: nix develop --accept-flake-config --command dune runtest
+      - run: nix build --accept-flake-config
