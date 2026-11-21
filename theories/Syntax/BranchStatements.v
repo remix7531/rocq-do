@@ -190,6 +190,13 @@ Notation "'match' e 'with' | p | q => '{' arm '}' ; next" :=
    q pattern at level 200, arm custom do_statements at level 200,
    next custom do_branch_tail at level 0, only parsing).
 
+Notation "'match' e 'with' | p => '{' first '}' | q => '{' second '}' ; next" :=
+  (next (withOperand e (fun value => patternScope match value with
+    | p => patternBody first | q => patternBody second end)))
+  (in custom do_statement at level 200, e constr at level 99, p pattern at level 200,
+   q pattern at level 200, first custom do_statements at level 200,
+   second custom do_statements at level 200, next custom do_branch_tail at level 0, only parsing).
+
 Notation "'match' e 'with' | p => '{' first '}' | q => '{' second '}' more ; next" :=
   (next (withOperand e (exhaustive (MatchCases.firstMatch
     (fun value => patternScope match true, value with true, p => patternBody (MatchCases.matched first) | _, _ => None end)

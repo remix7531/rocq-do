@@ -1,0 +1,4 @@
+do {
+  if useTicks then { return (<- makeFunction) (<- tick) (<- tick); };
+  return (<- makeFunction) 1 2;
+}

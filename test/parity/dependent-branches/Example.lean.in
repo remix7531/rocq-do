@@ -1,6 +1,14 @@
 -- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
 -- SPDX-License-Identifier: MIT
 
+structure Marked (n : Nat) where
+def markExact (n : Nat) : Marked n := {}
+def markIndex {n} (_ : Marked n) := n
+def localIndex (input : Option Nat) : Option (Prod Nat Nat) :=
+@LocalIndex@
+#guard localIndex (some 2) == some (2, 3)
+#guard localIndex none == none
+
 def Payload : Bool -> Type
   | true => Nat
   | false => Prod Nat Nat

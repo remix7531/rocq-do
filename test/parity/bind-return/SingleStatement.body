@@ -1,0 +1,4 @@
+do {
+  if flag then { return (<- do { return 1; }) + 2; };
+  return (<- do { supply 1; }) + 3;
+}

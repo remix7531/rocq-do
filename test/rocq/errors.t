@@ -17,6 +17,7 @@ SPDX-License-Identifier: MIT
   $ rejects 'From Stdlib Require Import NArith. Open Scope N_scope. Definition wrongIndex : N := Id.run do { let mut x := 0; for i in [0:2] do { x := x + i; }; return x; }.' 'The term "i" has type "nat" while it is expected to have type "N"'
   $ rejects 'From Stdlib Require Import NArith. Open Scope N_scope. Definition wrongTest : N := Id.run do { for i in [0:2] do { if N.eqb i 1 then { return 1; }; }; return 0; }.' 'The term "i" has type "nat" while it is expected to have type "N"'
   $ rejects 'Definition zeroStep : nat := Id.run do { for _ in [0:3:0] do { }; return 3; }.' 'A finite range requires a provably positive nat stride.'
+  $ rejects 'Definition premature : nat := Id.run do { for x in [1:2], y in (cons x nil) do { return y; }; return 0; }.' 'x was not found'
   $ rejects 'From ExtLib.Data.Monads Require Import OptionMonad. Definition lazyOperand (flag : bool) (action : option nat) : option nat := do { return (if flag then (<- action) else 0); }.' 'Use an explicit let bind in the selected branch.'
   $ rejects 'From ExtLib.Data.Monads Require Import OptionMonad. Definition missingArgument (action : option nat) : option nat := Id.run do { let answer := (do { return ((<- action) + _); } : option nat); return answer; }.' 'Cannot infer an instance of type "nat"'
   $ rejects 'Definition multiple (wrap : forall {A}, option A -> option A -> option A) : option nat := do { wrap (do<- { return 1; }) (do<- { return 2; }); }.' 'Only the last source argument may contain a do<- callback.'

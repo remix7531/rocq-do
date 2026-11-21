@@ -10,6 +10,12 @@ Definition Trace := state (list nat).
 Definition supply (n : nat) : Trace nat := mkState (fun log => (n, log)).
 Definition emit (n : nat) : Trace unit := mkState (fun log => (tt, log ++ [n])).
 
+Definition bracedBranches (flag : bool) : Trace nat :=
+@BracedBranches@
+.
+Example braced_return : runState (bracedBranches true) [] = (3, [1]) := eq_refl.
+Example braced_bind : runState (bracedBranches false) [] = (6, [7]) := eq_refl.
+
 Definition observeAlgorithm (flag : bool) : Trace nat :=
 @BODY@
 .
@@ -131,3 +137,20 @@ Definition observedUnusedAssignment : option nat :=
 @UnusedAssignment@
 .
 Example selectsUnusedAssignment : observedUnusedAssignment = Some 3 := eq_refl.
+
+Definition singleStatement (flag : bool) (supply : nat -> option nat) : option nat :=
+@SingleStatement@
+.
+Example embeddedReturn : singleStatement true (@Some nat) = Some 1 := eq_refl.
+Example embeddedValue : singleStatement false (@Some nat) = Some 4 := eq_refl.
+Example embeddedFailure : singleStatement false (fun _ => None) = None := eq_refl.
+
+Definition bareOption : option nat :=
+@BareOption@
+.
+Example bare_return_exits : bareOption = Some 1 := eq_refl.
+
+Definition independentOption : option nat :=
+@IndependentOption@
+.
+Example parenthesized_return_binds : independentOption = Some 4 := eq_refl.

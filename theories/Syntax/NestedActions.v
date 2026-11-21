@@ -82,13 +82,27 @@ Local Ltac2 with_action_scope monad lower :=
 
 Local Ltac2 rec check_eager term :=
   lazy_match! term with
+  | @pending => ()
   | @pending _ _ ?action _ => check_eager action
-  | context [@pending _ _ _ _] =>
+  | context [@pending] =>
       match Constr.Unsafe.kind term with
       | Constr.Unsafe.App fn args => check_eager fn; Array.iter check_eager args
+      | Constr.Unsafe.Case _ (motive, _) invert_indices subject arms =>
+          let pure_part part := lazy_match! part with
+            | context [@pending] => Control.throw_invalid_argument
+                "Nested actions require an eager application. Use an explicit let bind in the selected branch."
+            | _ => ()
+            end in
+          pure_part motive;
+          match invert_indices with
+          | Constr.Unsafe.NoInvert => ()
+          | Constr.Unsafe.CaseInvert indices => Array.iter pure_part indices
+          end;
+          Array.iter pure_part arms;
+          check_eager subject
       | Constr.Unsafe.Cast value _ ty =>
           lazy_match! ty with
-          | context [@pending _ _ _ _] => Control.throw (Invalid_argument (Some
+          | context [@pending] => Control.throw (Invalid_argument (Some
               (Message.of_string "A type cannot contain a nested action.")))
           | _ => check_eager value
           end
@@ -98,12 +112,31 @@ Local Ltac2 rec check_eager term :=
   | _ => ()
   end.
 
+(* Gallina flattens a call on the value of a function-valued action. The
+   first four arguments belong to the marker, followed by the call arguments. *)
+Local Ltac2 marker_arguments term :=
+  match Constr.Unsafe.kind term with
+  | Constr.Unsafe.App fn args =>
+      lazy_match! fn with
+      | @pending => if Int.ge (Array.length args) 4 then Some args else None
+      | _ => None
+      end
+  | _ => None
+  end.
+
 Local Ltac2 rec replace_occurrence hole value term :=
   lazy_match! term with
-  | @pending _ _ _ ?occurrence =>
-      if Constr.equal occurrence hole then value
-      else Constr.Unsafe.map (replace_occurrence hole value) term
-  | context [@pending _ _ _ _] => Constr.Unsafe.map (replace_occurrence hole value) term
+  | context [@pending] =>
+    let recurse := replace_occurrence hole value in
+    match marker_arguments term with
+    | Some args =>
+      if Constr.equal (Array.get args 3) hole then
+        let extra := Int.sub (Array.length args) 4 in
+        if Int.equal extra 0 then value
+        else Constr.Unsafe.make (Constr.Unsafe.App value (Array.map recurse (Array.sub args 4 extra)))
+      else Constr.Unsafe.map recurse term
+    | None => Constr.Unsafe.map recurse term
+    end
   | _ => term
   end.
 
@@ -114,10 +147,17 @@ Local Ltac2 rec lift_actions lift term index count finish :=
   | O => finish term
   | S ?later =>
       let (ty, action, hole) := match! term with
-      | context [@pending _ ?ty ?action (@actionHole ?monad ?count ?scope ?occurrence)] =>
-          if Constr.equal occurrence index
-          then (ty, action, constr:(@actionHole $monad $count $scope $occurrence))
-          else Control.zero Match_failure
+      | context [?candidate] =>
+          match marker_arguments candidate with
+          | Some args =>
+            let hole := Array.get args 3 in
+            lazy_match! hole with
+            | @actionHole _ _ _ ?occurrence =>
+                if Constr.equal occurrence index then (Array.get args 1, Array.get args 2, hole)
+                else Control.zero Match_failure
+            end
+          | None => Control.zero Match_failure
+          end
       end in
       let name := Fresh.in_goal @result in
       let continuation := Constr.in_context name ty (fun () =>
@@ -159,7 +199,7 @@ Ltac2 elaborate_nested operand action := StatementOperands.with_frame (fun () =>
       (Constr.Pretype.expected_oftype expected) operand in
     let count := close () in
     lazy_match! term with
-    | context [@pending _ _ _ _] =>
+    | context [@pending] =>
         StatementOperands.require_monadic ();
         check_eager term;
         if Constr.has_evar term then generalize_indexed_holes term else ();
@@ -213,8 +253,9 @@ Ltac2 capture_control operand :=
   let action_type := constr:(fun A => BlockExecution.Command
     (BlockExecution.Binding (BlockExecution.jumpType $place) A) $state $result) in
   List.iter (restore_address scope) hyps;
+  let expected := Std.eval_hnf open_constr:($action_type $value) in
   let body := Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
-    (Constr.Pretype.expected_oftype open_constr:($action_type $value)) operand in
+    (Constr.Pretype.expected_oftype expected) operand in
   let hole := action_hole hyps in
   exact (@pending $action_type $value $body $hole).
 
@@ -293,10 +334,11 @@ Ltac2 elaborate_initializer operand := elaborate_control_initializer (fun flags 
   Constr.Pretype.pretype flags expected operand).
 
 Ltac2 elaborate_proof_initializer elaborate :=
-  first [ apply ActionSequencing.pureInitializer; StatementOperands.with_frame (fun () =>
-            let value := elaborate Constr.Pretype.Flags.constr_flags
-              (Constr.Pretype.expected_oftype (Control.goal ())) in exact $value)
-        | elaborate_control_initializer elaborate ].
+  StatementOperands.with_operand_error
+    (fun () => apply ActionSequencing.pureInitializer; StatementOperands.with_frame (fun () =>
+      let value := elaborate Constr.Pretype.Flags.constr_flags
+        (Constr.Pretype.expected_oftype (Control.goal ())) in exact $value))
+    (fun () => elaborate_control_initializer elaborate).
 
 Ltac2 elaborate_action operand :=
   first [ StatementOperands.elaborate_operand operand | elaborate_nested operand true ].

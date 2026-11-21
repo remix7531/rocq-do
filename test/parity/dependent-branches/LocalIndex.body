@@ -1,0 +1,6 @@
+do {
+  let mut value <- input;
+  let saved := markExact value;
+  value := value + 1;
+  return (markIndex saved, value);
+}

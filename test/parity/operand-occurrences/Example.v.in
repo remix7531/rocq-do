@@ -21,3 +21,11 @@ Definition once : eitherT nat (state nat) nat := mkEitherT (mkState (fun n =>
   (match n with O => inr n | S _ => inl n end, S n))).
 Example succeedsOnce : runState (unEitherT (probe once false)) 0 = (inr 0, 1) := eq_refl.
 Example failsTwice : runState (unEitherT (probe once true)) 0 = (inl 1, 2) := eq_refl.
+
+Definition application (useTicks : bool) (makeFunction : state nat (nat -> nat -> nat)) : state nat nat :=
+@FunctionAction@
+.
+Definition makeFunction : state nat (nat -> nat -> nat) := mkState (fun base =>
+  (fun x y => 100 * base + 10 * x + y, S base)).
+Example functionThenArguments : runState (application true makeFunction) 2 = (234, 5) := eq_refl.
+Example singleFunctionAction : runState (application false makeFunction) 2 = (212, 3) := eq_refl.

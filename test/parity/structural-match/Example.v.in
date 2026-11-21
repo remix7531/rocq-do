@@ -34,8 +34,25 @@ Definition reviewedForms (flag second third : bool) : nat :=
 Example first_arm : reviewedForms true false true = 213 := eq_refl.
 Example other_arm : reviewedForms false true false = 314 := eq_refl.
 
+Definition indexedCatchAll (input : Payload true) : nat :=
+@IndexedCatchAll@
+.
+Definition reorderedCatchAll (input : Reordered true) : nat :=
+@ReorderedCatchAll@
+.
+Example indexedCatchAllValue : indexedCatchAll (present 7) = 7 := eq_refl.
+Example reorderedCatchAllValue : reorderedCatchAll (reorderedPresent 8) = 8 := eq_refl.
+Print Assumptions indexedCatchAllValue.
+Print Assumptions reorderedCatchAllValue.
+
 Fail Definition misspelled (input : bool) : nat := Id.run do {
   match input with | treu => { return 1; } | false => { return 2; };
+}.
+Fail Definition redundantCatchAll (input : bool) : nat := Id.run do {
+  match input with
+  | true => { return 1; }
+  | false => { return 0; }
+  | _remaining => { return 2; };
 }.
 Fail Definition redundant (input : option bool) : nat := Id.run do {
   match input with

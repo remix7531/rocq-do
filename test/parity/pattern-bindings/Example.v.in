@@ -5,6 +5,16 @@ From ExtLib.Structures Require Import Monad.
 From ExtLib.Data.Monads Require Import OptionMonad.
 From Stdlib Require Import List.
 From Do Require Import Notation.
+
+Inductive Witness (n : nat) := observed : Witness n.
+Definition indexOf {n} (_ : Witness n) := n.
+Inductive Packet := indexed (n : nat) (witness : Witness n) | noPacket.
+Definition indexedField (packet : option Packet) : option nat :=
+@IndexedField@
+.
+Example indexed_hit : indexedField (Some (indexed 3 (observed 3))) = Some 6 := eq_refl.
+Example indexed_miss : indexedField (Some noPacket) = Some 0 := eq_refl.
+Example indexed_error : indexedField None = None := eq_refl.
 Import ListNotations.
 
 Abbreviation some := Some.

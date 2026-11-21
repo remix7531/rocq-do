@@ -6,6 +6,18 @@ inductive Adjustment where
   | unavailable
 open Adjustment
 
+structure Witness (n : Nat) where
+def indexOf {n} (_ : Witness n) := n
+inductive Packet where
+  | indexed (n : Nat) (witness : Witness n)
+  | noPacket
+open Packet
+def indexedField (packet : Option Packet) : Option Nat :=
+@IndexedField@
+#guard indexedField (some (indexed 3 {})) == some 6
+#guard indexedField (some noPacket) == some 0
+#guard indexedField none == none
+
 def charge {m : Type -> Type} [Monad m] (lookupRate : Nat -> m (Option Nat))
     (quantity : Nat -> m (Prod Nat Nat)) (adjustment : Nat -> m Adjustment)
     (pending : Nat -> m (List Nat)) (key : Nat) : m Nat :=

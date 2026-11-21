@@ -21,10 +21,6 @@ Declare Custom Entry do_body.
    blocks. A nested action instead sequences its binds before the statement. *)
 (* A failed effectful interpretation must preserve the Gallina diagnostic for
    the original operand and its expected type. *)
-Local Ltac2 with_operand_error ordinary alternative :=
-  Control.once (fun () => Control.plus
-    ordinary (fun error => Control.plus alternative (fun _ => Control.zero error))).
-
 Local Ltac2 elaborate_binding operand :=
   with_operand_error (fun () => apply BlockExecution.pureLet; StatementOperands.elaborate_operand operand)
     (fun () => first [ apply ActionSequencing.bindLocal; NestedActions.elaborate_operand operand
@@ -81,15 +77,31 @@ Local Ltac2 rec current_declaration hypotheses :=
   | _ :: earlier => current_declaration earlier
   end.
 
+Local Ltac2 snapshot_initializer place state result operand :=
+  let name := Fresh.in_goal @cells in
+  let reader := Constr.in_context name state (fun () =>
+    StatementOperands.read_cells (Control.hyp name);
+    let value := Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+      Constr.Pretype.expected_without_type_constraint operand in
+    exact $value) in
+  let reader := StatementOperands.referenced_frame_reads reader in
+  match Constr.Unsafe.kind (Constr.type reader) with
+  | Constr.Unsafe.Prod _ value_type =>
+    if Constr.Unsafe.noccurn 1 value_type then
+      open_constr:(@ActionSequencing.pureInitializer $place $state $result _ $reader)
+    else reader
+  | _ => Control.throw Assertion_failure
+  end.
+
 Local Ltac2 prepare_local operand :=
   if Bool.or (StatementOperands.monadic_block ()) (StatementOperands.has_cells ()) then
     let (place, state, result) := current_declaration (List.rev (Control.hyps ())) in
-    let source := open_constr:((ltac2:(with_operand_error
-      (fun () => apply ActionSequencing.pureInitializer; StatementOperands.elaborate_operand operand)
-      (fun () => first [ apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand operand
-                       | NestedActions.elaborate_initializer operand ])))
-      : ActionSequencing.Initializer $place $state $result _) in
-    Control.refine (fun () => source)
+    with_operand_error
+      (fun () => Control.refine (fun () => snapshot_initializer place state result operand))
+      (fun () => Control.refine (fun () => open_constr:((ltac2:(first
+        [ apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand operand
+        | NestedActions.elaborate_initializer operand ]))
+        : ActionSequencing.Initializer $place $state $result _)))
   else Control.refine (fun () =>
     let value := Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
       Constr.Pretype.expected_without_type_constraint operand in constr:(immediate $value)).
@@ -101,18 +113,32 @@ Local Ltac2 initial_value source :=
   | _ => exact delayedName
   end.
 
+Local Ltac2 take_pending_name () :=
+  let name := match List.rev (Control.hyps ()) with
+    | (id, Some value, _) :: _ => lazy_match! value with delayedName => id end
+    | _ => Control.throw_invalid_argument "Missing initializer binding."
+    end in
+  Std.rename [(name, Fresh.in_goal @pendingBinding)];
+  name.
+
 Local Ltac2 finish_local source rest :=
   let source := Constr.pretype source in
   lazy_match! Constr.type source with
   | Immediate _ => Control.refine (fun () => Constr.Pretype.pretype
       Constr.Pretype.Flags.open_constr_flags_with_tc (Constr.Pretype.expected_oftype (Control.goal ())) rest)
+  | forall _ : _, _ =>
+      let name := take_pending_name () in
+      apply BlockExecution.forwardApplication;
+      let entry := Fresh.in_goal @entry in
+      Std.intro (Some entry) None;
+      let scope := Control.hyp entry in
+      Std.pose (Some name) constr:(sourceValue ($source (BlockExecution.forwardCells _ _ _ $scope)));
+      apply (BlockExecution.invokeForwarded $scope);
+      Control.refine (fun () => Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+        (Constr.Pretype.expected_oftype (Control.goal ())) rest)
   | ActionSequencing.Initializer ?place ?state ?result _ =>
-      let name := match List.rev (Control.hyps ()) with
-        | (id, Some value, _) :: _ => lazy_match! value with delayedName => id end
-        | _ => Control.throw_invalid_argument "Missing initializer binding."
-        end in
       (* The bound value takes the source name when its initializer resumes. *)
-      Std.rename [(name, Fresh.in_goal @pendingBinding)];
+      let name := take_pending_name () in
       let input_name := Fresh.in_goal @capturedInput in
       let next := Constr.in_context input_name constr:(ActionSequencing.LocalArgument $source) (fun () =>
         let input := Control.hyp input_name in

@@ -30,3 +30,10 @@ def reviewedForms (flag second third : Bool) : Nat :=
 @ReviewedForms@
 #guard reviewedForms true false true == 213
 #guard reviewedForms false true false == 314
+
+def indexedCatchAll (input : Payload true) : Nat :=
+@IndexedCatchAll@
+def reorderedCatchAll (input : Reordered true) : Nat :=
+@ReorderedCatchAll@
+#guard indexedCatchAll (present 7) == 7
+#guard reorderedCatchAll (reorderedPresent 8) == 8

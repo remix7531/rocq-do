@@ -4,6 +4,10 @@
 From Do.Semantics Require BlockExecution.
 From Ltac2 Require Import Ltac2.
 
+Ltac2 with_operand_error ordinary alternative :=
+  Control.once (fun () => Control.plus
+    ordinary (fun error => Control.plus alternative (fun _ => Control.zero error))).
+
 Ltac2 block_mode definition :=
   match definition with
   | None => None
@@ -155,6 +159,13 @@ Local Ltac2 rec keep_referenced_reads term :=
   | _ => term
   end.
 
+Ltac2 referenced_frame_reads operand :=
+  match Constr.Unsafe.kind operand with
+  | Constr.Unsafe.Lambda binder body =>
+    Constr.Unsafe.make (Constr.Unsafe.Lambda binder (keep_referenced_reads body))
+  | _ => Control.throw Assertion_failure
+  end.
+
 Ltac2 with_frame elaborate :=
   let name := Fresh.in_goal @frame in
   let addresses := block_addresses () in
@@ -168,12 +179,7 @@ Ltac2 with_frame elaborate :=
         Std.unify (Control.goal ()) (Constr.Unsafe.substnl [frame] 0 result);
         read_addresses frame addresses;
         elaborate ()) in
-      match Constr.Unsafe.kind operand with
-      | Constr.Unsafe.Lambda binder body =>
-        let value := Constr.Unsafe.make (Constr.Unsafe.Lambda binder (keep_referenced_reads body)) in
-        exact $value
-      | _ => Control.throw Assertion_failure
-      end
+      let value := referenced_frame_reads operand in exact $value
     | _ => Control.throw_invalid_argument "A statement operand needs a state parameter."
     end
   end.

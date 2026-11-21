@@ -25,6 +25,14 @@ def once : ExceptT Nat (StateM Nat) Nat := do
 #guard match ((probe once false).run).run 0 with
   | (.ok 0, 1) => true
   | _ => false
+
+def application (useTicks : Bool) (makeFunction : StateM Nat (Nat -> Nat -> Nat)) : StateM Nat Nat :=
+@FunctionAction@
+def makeFunction : StateM Nat (Nat -> Nat -> Nat) := do
+  let base <- tick
+  return fun x y => 100 * base + 10 * x + y
+#guard Id.run ((application true makeFunction).run 2) == (234, 5)
+#guard Id.run ((application false makeFunction).run 2) == (212, 3)
 #guard match ((probe once true).run).run 0 with
   | (.error 1, 2) => true
   | _ => false

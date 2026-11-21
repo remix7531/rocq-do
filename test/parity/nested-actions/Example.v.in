@@ -5,6 +5,12 @@ From Do Require Import Notation.
 
 Abbreviation Count := nat.
 Abbreviation Optional := option.
+Definition condition (probe : option bool) : option nat :=
+@Condition@
+.
+Example true_condition : condition (Some true) = Some 1 := eq_refl.
+Example false_condition : condition (Some false) = Some 2 := eq_refl.
+Example failed_condition : condition None = None := eq_refl.
 Abbreviation Observation := (option (nat * option nat)).
 
 Definition nested (f : Count -> Optional Count) (action later : Optional Count) :

@@ -7,6 +7,13 @@ From Stdlib.Classes Require Import DecidableClass.
 
 Abbreviation some := Some.
 Abbreviation none := None.
+Inductive Marked (n : nat) := markExact : Marked n.
+Definition markIndex {n} (_ : Marked n) := n.
+Definition localIndex (input : option nat) : option (nat * nat) :=
+@LocalIndex@
+.
+Example saved_index : localIndex (Some 2) = Some (2, 3) := eq_refl.
+Example failed_source : localIndex None = None := eq_refl.
 Definition Payload (flag : bool) : Type := if flag then nat else (nat * nat)%type.
 Definition whenSet (flag : bool) (_ : flag = true) := 10.
 Definition whenClear (flag : bool) (_ : flag <> true) := 20.

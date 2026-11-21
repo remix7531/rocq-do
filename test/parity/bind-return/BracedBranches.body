@@ -1,0 +1,4 @@
+do {
+  let x <- if flag then { emit 1; return 3; } else { supply 2; };
+  return x + (<- if flag then { supply 5; } else { emit 7; supply 4; });
+}

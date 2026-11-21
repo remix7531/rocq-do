@@ -5,6 +5,11 @@ abbrev Trace := StateM (List Nat)
 def supply (n : Nat) : Trace Nat := pure n
 def emit (n : Nat) : Trace Unit := modify (fun log => log ++ [n])
 
+def bracedBranches (flag : Bool) : Trace Nat :=
+@BracedBranches@
+#guard Id.run ((bracedBranches true).run []) == (3, [1])
+#guard Id.run ((bracedBranches false).run []) == (6, [7])
+
 def observeAlgorithm (flag : Bool) : Trace Nat :=
 @BODY@
 #guard Id.run ((observeAlgorithm true).run []) == (1, [])
@@ -105,3 +110,17 @@ def observedUnusedMutable : Option Unit :=
 def observedUnusedAssignment : Option Nat :=
 @UnusedAssignment@
 #guard observedUnusedAssignment == some 3
+
+def singleStatement (flag : Bool) (supply : Nat -> Option Nat) : Option Nat :=
+@SingleStatement@
+#guard singleStatement true some == some 1
+#guard singleStatement false some == some 4
+#guard singleStatement false (fun _ => none) == none
+
+def bareOption : Option Nat :=
+@BareOption@
+example : bareOption = some 1 := rfl
+
+def independentOption : Option Nat :=
+@IndependentOption@
+example : independentOption = some 4 := rfl

@@ -108,12 +108,14 @@ Notation "'let' ( p ) := e | fallback ; rest" :=
 Local Ltac2 introduce_named hint :=
   let name := Fresh.in_goal hint in Std.intro (Some name) None; name.
 
-Local Ltac2 rec with_result arguments result :=
-  lazy_match! arguments with
-  | ?field -> ?rest =>
-    let remaining := with_result rest result in constr:($field -> $remaining)
-  | _ => result
-  end.
+Local Ltac2 with_result arguments result :=
+  let rec replace arguments depth :=
+    match Constr.Unsafe.kind arguments with
+    | Constr.Unsafe.Prod binder rest =>
+      Constr.Unsafe.make (Constr.Unsafe.Prod binder (replace rest (Int.add depth 1)))
+    | _ => Constr.Unsafe.liftn depth 1 result
+    end in
+  replace arguments 0.
 
 Local Ltac2 constructor_case () :=
   let head := Option.get (Control.hyp_value (introduce_named @constructor)) in

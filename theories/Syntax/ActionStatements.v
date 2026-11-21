@@ -52,10 +52,18 @@ Notation "'return' e" := (ltac2:(Blocks.elaborate_return_operand e))
 Notation "'do' '{' body '}'" := body
   (in custom do_action_operand at level 0, body custom do_statements at level 200, only parsing).
 
+Declare Custom Entry do_operand_branch.
+
+Notation "'{' body '}'" := body
+  (in custom do_operand_branch at level 0, body custom do_statements at level 200, only parsing).
+
+Notation "action" := action
+  (in custom do_operand_branch at level 0, action custom do_action_operand at level 0, only parsing).
+
 Notation "'if' c 'then' yes 'else' no" :=
   (withOperand (conditionValue c) (fun flag : bool => if flag then yes else no))
   (in custom do_action_operand at level 0, c constr at level 200,
-   yes custom do_action_operand at level 0, no custom do_action_operand at level 0, only parsing).
+   yes custom do_operand_branch at level 0, no custom do_operand_branch at level 0, only parsing).
 
 Notation "'return' e" := (capturedControl (ltac2:(Blocks.elaborate_return_operand e)))
   (in custom do_nested_operand at level 0, e constr at level 200, only parsing).
@@ -66,7 +74,7 @@ Notation "'do' '{' body '}'" := (capturedControl body)
 Notation "'if' c 'then' yes 'else' no" :=
   (capturedControl (withOperand (conditionValue c) (fun flag : bool => if flag then yes else no)))
   (in custom do_nested_operand at level 0, c constr at level 200,
-   yes custom do_action_operand at level 0, no custom do_action_operand at level 0, only parsing).
+   yes custom do_operand_branch at level 0, no custom do_operand_branch at level 0, only parsing).
 
 Notation "'let' x <- e ; rest" :=
   (BlockExecution.bindBlock e (fun x => freshLocal (fun x : unit => tt) in rest))

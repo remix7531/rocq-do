@@ -3,6 +3,11 @@
 
 abbrev Count := Nat
 abbrev Optional := Option
+def condition (probe : Option Bool) : Option Nat :=
+@Condition@
+#guard condition (some true) == some 1
+#guard condition (some false) == some 2
+#guard condition none == none
 abbrev Observation := Option (Prod Nat (Option Nat))
 
 def nested (f : Count -> Optional Count) (action later : Optional Count) :
