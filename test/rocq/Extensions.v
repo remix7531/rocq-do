@@ -1,7 +1,7 @@
 (* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
    SPDX-License-Identifier: MIT *)
 
-Require Import Do.
+From Do Require Import Notation.
 From Do.Syntax Require Import StatementOperands.
 
 Declare Scope offsets_scope.

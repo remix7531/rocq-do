@@ -4,15 +4,23 @@
 
 set -eu
 sources=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-ROCQ_DO_USER_CONTRIB=$(CDPATH= cd -- "${1:?expected the installed user-contrib directory}" && pwd)
-export ROCQ_DO_USER_CONTRIB
-export ROCQPATH="$ROCQ_DO_USER_CONTRIB${ROCQPATH:+:$ROCQPATH}"
+installed=$(CDPATH= cd -- "${1:?expected the installed user-contrib directory}" && pwd)
+test -s "$installed/Do/Notation.glob"
+test ! -e "$installed/Do.vo"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/plain" "$work/dune"
 cp "$sources/Consumer.v" "$work/plain/"
+cp "$sources/Do.v" "$work/plain/"
 cp "$sources/Consumer.v" "$work/dune/"
 cp "$sources/dune.in" "$work/dune/dune"
 cp "$sources/dune-project.in" "$work/dune/dune-project"
-(cd "$work/plain" && rocq compile -q Consumer.v)
+export ROCQPATH="$installed${ROCQPATH:+:$ROCQPATH}"
+(
+  cd "$work/plain"
+  rocq compile -q Do.v
+  rocq compile -q Consumer.v
+  printf '%s\n' 'Require Import Do.' 'Example own_module : consumer_value = 42 := eq_refl.' > OwnName.v
+  rocq compile -q OwnName.v
+)
 (cd "$work/dune" && dune build --root . Consumer.vo)

@@ -2,7 +2,7 @@
    SPDX-License-Identifier: MIT *)
 
 From Stdlib Require Import List.
-Require Import Do.
+From Do Require Import Notation.
 Import ListNotations.
 
 Abbreviation Count := nat.

@@ -4,7 +4,7 @@
 From Stdlib Require Import List.
 From ExtLib.Structures Require Import Monad.
 From ExtLib.Data.Monads Require Import IdentityMonad StateMonad.
-Require Import Do.
+From Do Require Import Notation.
 Import ListNotations.
 
 Abbreviation successor := S.

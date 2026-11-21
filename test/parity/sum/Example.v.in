@@ -2,7 +2,7 @@
    SPDX-License-Identifier: MIT *)
 
 From Stdlib Require Import List PeanoNat.
-Require Import Do.
+From Do Require Import Notation.
 
 Definition sumTo (n : nat) : nat :=
 @BODY@

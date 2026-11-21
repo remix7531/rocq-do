@@ -1,10 +1,6 @@
 ; SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
 ; SPDX-License-Identifier: MIT
 
-; rocq compile runs from the build root. rocq dep runs from each test directory.
-(env
- (_ (rocq (flags :standard -Q public ""))))
-
 (alias
  (name runtest-rocq)
  (deps (alias_rec rocq/runtest)))

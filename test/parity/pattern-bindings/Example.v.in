@@ -4,7 +4,7 @@
 From ExtLib.Structures Require Import Monad.
 From ExtLib.Data.Monads Require Import OptionMonad.
 From Stdlib Require Import List.
-Require Import Do.
+From Do Require Import Notation.
 Import ListNotations.
 
 Abbreviation some := Some.

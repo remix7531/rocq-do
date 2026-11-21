@@ -3,6 +3,4 @@
 
 (rocq.theory
  (name External)
- (theories Do Stdlib Ltac2 ExtLib)
- (flags :standard -Q %{env:ROCQ_DO_USER_CONTRIB=} "")
- (rocqdep_flags :standard -Q %{env:ROCQ_DO_USER_CONTRIB=} ""))
+ (theories Do Stdlib Ltac2 ExtLib))

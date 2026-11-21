@@ -3,7 +3,6 @@
 
 (rocq.theory
  (name DoTests)
- (rocqdep_flags :standard -Q ../../public "" %{dep:../../public/Do.v})
  (theories Do))
 
 (alias
@@ -11,4 +10,4 @@
  (deps Scope.vo Extensions.vo))
 
 (cram
- (deps ../../public/Do.vo (glob_files_rec ../../theories/*.vo)))
+ (deps (glob_files_rec ../../theories/*.vo)))

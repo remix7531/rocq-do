@@ -10,4 +10,4 @@
 (cram
  (alias runtest-rocq)
  (deps ../../../dune-project ../../../rocq-do.opam ../../../rocq-do.opam.template (source_tree ../../../theories)
-       (source_tree ../../../public) (source_tree ../../consumer) Example.v))
+       (source_tree ../../consumer) Example.v))

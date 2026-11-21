@@ -5,7 +5,7 @@ From Stdlib Require Import List PeanoNat.
 From Stdlib.Classes Require Import DecidableClass.
 From ExtLib.Structures Require Import Monad.
 From ExtLib.Data.Monads Require Import EitherMonad StateMonad.
-Require Import Do.
+From Do Require Import Notation.
 Import ListNotations.
 
 Definition Logged := eitherT nat (state (list nat)).

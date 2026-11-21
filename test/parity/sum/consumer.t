@@ -3,7 +3,7 @@ SPDX-License-Identifier: MIT
 
   $ mkdir package consumer
   $ cp ../../../dune-project ../../../rocq-do.opam ../../../rocq-do.opam.template package/
-  $ cp -RL ../../../theories ../../../public package/
+  $ cp -RL ../../../theories package/
   $ (cd package && dune build --root . @install && dune install --root . --prefix "$PWD/../prefix")
   $ cp Example.v consumer/
   $ (cd consumer && ROCQPATH="$PWD/../prefix/lib/coq/user-contrib:$ROCQPATH" rocq compile -q Example.v)
