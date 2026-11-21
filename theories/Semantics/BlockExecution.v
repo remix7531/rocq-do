@@ -1,6 +1,9 @@
 (* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
    SPDX-License-Identifier: MIT *)
 
+Set Universe Polymorphism.
+Unset Universe Minimization ToSet.
+
 From Do.Semantics Require Export LocalState.
 
 Module Id.
@@ -9,7 +12,7 @@ Module Id.
 End Id.
 
 Inductive LoopExit := Break | Continue.
-Inductive Place := Returning | Body (Jump : Type) | Binding (Jump Value : Type).
+Monomorphic Inductive Place := Returning | Body (Jump : Type) | Binding (Jump Value : Type).
 Definition Iterating := Body LoopExit.
 
 (* A block must produce its result. A statement body can also fall through
@@ -81,8 +84,8 @@ Definition leaveScope {Value State Result} (place : Place) :
     Targets place State Result -> Targets place (Value * State) Result :=
   match place with
   | Returning => fun _ => tt
-  | Body _ => fun target jump cells => target jump (snd cells)
-  | Binding _ _ => fun target exit cells => target exit (snd cells)
+  | Body _ => fun target jump '(_, tail) => target jump tail
+  | Binding _ _ => fun target exit '(_, tail) => target exit tail
   end.
 
 Definition allocate {place State Value Result} (initial : State -> Value)

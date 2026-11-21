@@ -89,3 +89,7 @@ def observeIndependent (_ : Bool) : Trace Nat :=
 @Independent@
 #guard Id.run ((observeIndependent true).run []) == (4, [])
 #guard Id.run ((observeIndependent false).run []) == (4, [])
+
+def protectedSequence {M : Type -> Type} [Monad M] [MonadFinally M] (emit : Nat -> M Unit) : M Nat :=
+@ProtectedSequence@
+#guard Id.run ((protectedSequence emit).run []) == (7, [7, 8])

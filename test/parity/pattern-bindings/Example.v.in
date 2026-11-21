@@ -26,3 +26,58 @@ Example failed_pending : withRebate (fun _ => None) 3 = None := eq_refl.
 Example no_rebate : withRate (fun _ => Some unavailable) (fun _ => None) 3 = Some 2 := eq_refl.
 Example missing : charge (fun _ => Some None) (fun _ => None) (fun _ => None) (fun _ => None) 3 = Some 0 := eq_refl.
 Example failed_lookup : charge (fun _ => None) (fun _ => Some (5, 2)) (fun _ => None) (fun _ => None) 3 = None := eq_refl.
+
+Definition field (input : option bool) : nat :=
+@Field@
+.
+Definition grouped (input : option bool) : nat :=
+@GroupedField@
+.
+Definition actionField (input : option (option bool)) : option nat :=
+@ActionField@
+.
+Definition groupedAction (input : option (option bool)) : option nat :=
+@GroupedActionField@
+.
+Definition literal (input : nat) : nat :=
+@Literal@
+.
+Definition actionLiteral (input : option nat) : option nat :=
+@ActionLiteral@
+.
+Definition nestedFields (input : option (option nat)) : nat :=
+@NestedFields@
+.
+
+Example field_results : map field [Some true; Some false; None] = [7; 5; 5] := eq_refl.
+Example grouped_results : map grouped [Some true; Some false; None] = [7; 5; 5] := eq_refl.
+Example action_results : map actionField [Some (Some true); Some (Some false); Some None; None] =
+  [Some 7; Some 5; Some 5; None] := eq_refl.
+Example grouped_action_results : map groupedAction [Some (Some true); Some (Some false); Some None; None] =
+  [Some 7; Some 5; Some 5; None] := eq_refl.
+Example literal_results : map literal [2; 3; 4] = [5; 7; 5] := eq_refl.
+Example action_literal_results : map actionLiteral [Some 2; Some 3; Some 4; None] =
+  [Some 5; Some 7; Some 5; None] := eq_refl.
+Example nested_results : map nestedFields [Some (Some 3); Some (Some 4); Some None; None] =
+  [7; 5; 5; 5] := eq_refl.
+
+Fail Definition badPure (input : bool) : nat := Id.run do { let treu := input | return 0; return 1; }.
+Fail Definition badBind (input : option bool) : option nat := do { let treu <- input | return 0; return 1; }.
+Fail Definition badCondition (input : bool) : nat := Id.run do {
+  if let treu := input then { return 1; } else { return 0; };
+}.
+
+Fail Definition shadowPattern (input : option nat) : nat := Id.run do {
+  let mut x := 1;
+  if let Some x := input then { return x; } else { return 0; };
+}.
+Fail Definition shadowBinding (input : option nat) : nat := Id.run do {
+  let mut x := 1;
+  let Some x := input | return 0;
+  return x;
+}.
+Definition anonymousField (input : option nat) : nat := Id.run do {
+  let mut n := 9;
+  if let Some _ := input then { return n; } else { return 0; };
+}.
+Example anonymous_field : anonymousField (Some 4) = 9 := eq_refl.

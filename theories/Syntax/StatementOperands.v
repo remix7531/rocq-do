@@ -16,25 +16,80 @@ Ltac2 block_mode definition :=
 
 (* Only the local definition emitted at allocation registers a source cell.
    A Writable argument can also come from ordinary Gallina code. *)
-Local Ltac2 rec block_addresses hypotheses addresses :=
+Local Ltac2 rec block_cells hypotheses cells :=
   match hypotheses with
   | [] => Control.throw (Invalid_argument (Some (Message.of_string "Missing do block scope.")))
   | (_, definition, _) :: earlier =>
       match block_mode definition with
-      | Some _ => addresses
+      | Some _ => cells
       | None => match definition with
         | Some value => lazy_match! value with
-          | @LocalState.writable _ _ ?cell =>
-            match Constr.Unsafe.kind cell with
-            | Constr.Unsafe.Var name => block_addresses earlier (name :: addresses)
-            | _ => block_addresses earlier addresses
+          | @LocalState.register _ _ ?cell ?token =>
+            match Constr.Unsafe.kind cell, Constr.Unsafe.kind token with
+            | Constr.Unsafe.Var address, Constr.Unsafe.Lambda binder _ =>
+              block_cells earlier ((address, Option.get (Constr.Binder.name binder)) :: cells)
+            | _, _ => Control.throw_invalid_argument "Invalid mutable cell registration."
             end
-          | _ => block_addresses earlier addresses
+          | _ => block_cells earlier cells
           end
-        | None => block_addresses earlier addresses
+        | None => block_cells earlier cells
         end
       end
   end.
+
+Local Ltac2 block_addresses () :=
+  List.map (fun (address, _) => address) (block_cells (List.rev (Control.hyps ())) []).
+
+Local Definition checkName (hint : unit -> unit) (_ : let name := hint in unit) := tt.
+Arguments checkName & hint _.
+
+Ltac2 check_binder () :=
+  let id := Fresh.in_goal @candidate in
+  Std.intro (Some id) None;
+  match Constr.Unsafe.kind (Option.get (Control.hyp_value id)) with
+  | Constr.Unsafe.Lambda binder _ =>
+    match Constr.Binder.name binder with
+    | None => ()
+    | Some name =>
+      if List.exist (fun (_, source) => Ident.equal name source)
+        (block_cells (List.rev (Control.hyps ())) []) then
+        Control.throw (Invalid_argument (Some (Message.concat
+          (Message.of_string "Cannot shadow mutable local ") (Message.of_ident name))))
+      else ()
+    end
+  | _ => Control.throw Assertion_failure
+  end;
+  exact tt.
+
+Notation "'freshLocal' hint 'in' body" :=
+  (let _ := checkName hint ltac2:(check_binder ()) in body)
+  (at level 200, hint at level 0, body at level 200, only parsing).
+
+Inductive PatternBoundary := patternBoundary.
+
+Local Ltac2 check_pattern_scope () :=
+  let hypotheses := List.rev (Control.hyps ()) in
+  let cells := block_cells hypotheses [] in
+  let rec check recent :=
+    match recent with
+    | [] => Control.throw_invalid_argument "Missing pattern boundary."
+    | (name, definition, _) :: earlier =>
+      let boundary := match definition with
+        | Some value => Constr.equal value constr:(patternBoundary)
+        | None => false
+        end in
+      if boundary then () else
+        if List.exist (fun (_, cell) => Ident.equal name cell) cells then
+          Control.throw (Invalid_argument (Some (Message.concat
+            (Message.of_string "Cannot shadow mutable local ") (Message.of_ident name))))
+        else check earlier
+    end in
+  check hypotheses; exact tt.
+
+Notation "'patternScope' body" := (let boundary := patternBoundary in body)
+  (at level 200, body at level 200, only parsing).
+Notation "'patternBody' body" := (let _ := (ltac2:(check_pattern_scope ()) : unit) in body)
+  (at level 200, body at level 200, only parsing).
 
 Local Ltac2 rec monadic_scope hypotheses :=
   match hypotheses with
@@ -60,7 +115,7 @@ Local Ltac2 read_local frame name :=
   Std.pose (Some name) value.
 
 Ltac2 read_cells frame :=
-  let addresses := block_addresses (List.rev (Control.hyps ())) [] in
+  let addresses := block_addresses () in
   List.iter (read_local frame) addresses.
 
 Ltac2 with_frame elaborate :=
@@ -82,7 +137,7 @@ Local Ltac2 local_address operand :=
   let value := Constr.pretype operand in
   match Constr.Unsafe.kind value with
   | Constr.Unsafe.Var name =>
-      if List.mem Ident.equal name (block_addresses (List.rev (Control.hyps ())) []) then
+      if List.mem Ident.equal name (block_addresses ()) then
         exact $value
       else Control.throw (Invalid_argument (Some (Message.of_string "Assignment needs a mutable local in this block.")))
   | _ => Control.throw (Invalid_argument (Some (Message.of_string "Assignment needs a local name.")))

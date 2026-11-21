@@ -110,3 +110,9 @@ Definition observeIndependent (_ : bool) : Trace nat :=
 .
 Example observeIndependentTrue : runState (observeIndependent true) [] = (4, []) := eq_refl.
 Example observeIndependentFalse : runState (observeIndependent false) [] = (4, []) := eq_refl.
+
+Definition protectedSequence {M : Type -> Type} {operations : Monad.Monad M}
+    {finalize : ExceptionHandling.MonadFinally M} (emit : nat -> M unit) : M nat :=
+@ProtectedSequence@
+.
+Example protectedSequenceReturns : runState (protectedSequence emit) [] = (7, [7; 8]) := eq_refl.

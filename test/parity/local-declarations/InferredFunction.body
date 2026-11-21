@@ -1,0 +1,6 @@
+Id.run do {
+  let mut offset := 2;
+  let add (a b : Count) (c : Count) := a + b + c + offset;
+  offset := 9;
+  return add 1 3 4;
+}

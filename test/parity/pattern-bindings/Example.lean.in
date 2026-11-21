@@ -20,3 +20,26 @@ def withRebate := withRate (fun _ => some (rebate 4 1))
 #guard withRate (fun _ => some unavailable) (fun _ => none) 3 == some 2
 #guard charge (m := Option) (fun _ => some none) (fun _ => none) (fun _ => none) (fun _ => none) 3 == some 0
 #guard charge (m := Option) (fun _ => none) (fun _ => some (5, 2)) (fun _ => none) (fun _ => none) 3 == none
+
+def field (input : Option Bool) : Nat :=
+@Field@
+def grouped (input : Option Bool) : Nat :=
+@GroupedField@
+def actionField (input : Option (Option Bool)) : Option Nat :=
+@ActionField@
+def groupedAction (input : Option (Option Bool)) : Option Nat :=
+@GroupedActionField@
+def literal (input : Nat) : Nat :=
+@Literal@
+def actionLiteral (input : Option Nat) : Option Nat :=
+@ActionLiteral@
+def nestedFields (input : Option (Option Nat)) : Nat :=
+@NestedFields@
+
+#guard [some true, some false, none].map field == [7, 5, 5]
+#guard [some true, some false, none].map grouped == [7, 5, 5]
+#guard [some (some true), some (some false), some none, none].map actionField == [some 7, some 5, some 5, none]
+#guard [some (some true), some (some false), some none, none].map groupedAction == [some 7, some 5, some 5, none]
+#guard [2, 3, 4].map literal == [5, 7, 5]
+#guard [some 2, some 3, some 4, none].map actionLiteral == [some 5, some 7, some 5, none]
+#guard [some (some 3), some (some 4), some none, none].map nestedFields == [7, 5, 5, 5]

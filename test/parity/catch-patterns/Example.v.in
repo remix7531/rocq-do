@@ -19,3 +19,9 @@ Definition observe action := runState (unEitherT (handled action)) [].
 Example succeeds : observe (ret tt) = (inr 12, [12; 99; 12]) := eq_refl.
 Example handles : observe (raise (Some 5)) = (inr 7, [12; 7; 99; 7]) := eq_refl.
 Example rethrows : observe (raise (@None nat)) = (inl None, [12; 99]) := eq_refl.
+
+Fail Definition unreachable_handler (action : Logged nat) : Logged nat := do {
+  try { return (<- action); } catch
+  | smae => { return 0; }
+  | some n => { return n; };
+}.

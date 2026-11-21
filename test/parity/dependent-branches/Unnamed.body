@@ -1,0 +1,5 @@
+Id.run do {
+  if inBudget n then { return 1; };
+  unless inBudget n do { return 2; };
+  return 3;
+}

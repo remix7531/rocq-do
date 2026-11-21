@@ -2,6 +2,7 @@
    SPDX-License-Identifier: MIT *)
 
 From Do.Semantics Require Export (hints) BlockExecution ActionSequencing.
+From Do.Semantics Require BranchSelection.
 From Do.Semantics Require FiniteIteration BranchSelection.
 From Ltac2 Require Import Ltac2.
 From Do.Syntax Require Import StatementOperands.
@@ -29,6 +30,11 @@ Local Notation "'bindingFor' e" :=
 Notation "'withOperand' e k" := (ActionSequencing.withBinding (bindingFor e) k)
   (at level 1, e at level 0, k at level 0, only parsing).
 
+Notation "'conditionValue' e" :=
+  (ltac2:(first [ eexact ($preterm:e : bool)
+    | eexact (if BranchSelection.propositionDecision $preterm:e then true else false) ]))
+  (at level 1, e at level 0, only parsing).
+
 (* Level zero keeps do available as an ordinary identifier. Two entries between
    the braces keep Rocq from treating them as a notation metavariable wrapper. *)
 Notation "" := BlockExecution.run (in custom do_start at level 0, only parsing).
@@ -43,7 +49,7 @@ Ltac2 elaborate_block start body :=
   exact (BlockExecution.runMonadic $preterm:start
     (fun _ : BlockExecution.MonadicStart => let boundary := BlockExecution.monadicBoundary $expected in $preterm:body)).
 
-Local Definition atCurrentTarget {place State Result}
+Local Polymorphic Definition atCurrentTarget {place State Result}
     (body : (BlockExecution.Command place State Result -> Result) -> Result) :
     BlockExecution.Command place State Result :=
   BlockExecution.command (fun cells target => body (fun next => BlockExecution.execute next cells target)).
@@ -199,7 +205,8 @@ Notation "'continue' ; tail" := BlockExecution.continueLoop
   (in custom do_statement at level 200, tail custom do_statements at level 200, only parsing).
 
 Notation "'ownedMutable' x 'in' rest" :=
-  (fun x _ => let registration := LocalState.writable x in rest)
+  (fun x _ => freshLocal (fun x : unit => tt) in
+    let registration := LocalState.register x (fun x : unit => x) in rest)
   (at level 200, x ident, rest at level 200, only parsing).
 
 Notation "'let' 'mut' x := e ; rest" :=
@@ -214,7 +221,7 @@ Notation "'let' 'mut' x : T := e ; rest" :=
 
 (* A local definition exposes its initializer to conversion and typeclass search
    while the rest of the block is being elaborated. *)
-Local Notation "'declareLocal' x := e 'in' rest" :=
+Notation "'declareLocal' x := e 'in' rest" :=
   (ActionSequencing.declareLocal ltac2:(first
     [ apply ActionSequencing.pureInitializer; StatementOperands.elaborate_operand e
     | apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand e
@@ -224,22 +231,22 @@ Local Notation "'declareLocal' x := e 'in' rest" :=
   (at level 200, x name, e at level 200, rest at level 200, only parsing).
 
 Notation "'let' x := e ; rest" :=
-  (declareLocal x := e in rest)
+  (freshLocal (fun x : unit => tt) in declareLocal x := e in rest)
   (in custom do_statement at level 200, x constr at level 0 as name, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' x : T := e ; rest" :=
-  (declareLocal x := (e : T) in rest)
+  (freshLocal (fun x : unit => tt) in declareLocal x := (e : T) in rest)
   (in custom do_statement at level 200, x constr at level 0 as name, T constr at level 200, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'have' x := e ; rest" :=
-  (withOperand e (fun x => rest))
+  (freshLocal (fun x : unit => tt) in withOperand e (fun x => rest))
   (in custom do_statement at level 200, x ident, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'have' x : T := e ; rest" :=
-  (withOperand (e : T) (fun x => rest))
+  (freshLocal (fun x : unit => tt) in withOperand (e : T) (fun x => rest))
   (in custom do_statement at level 200, x ident, T constr at level 200, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 

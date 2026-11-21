@@ -11,8 +11,8 @@ Definition nested (n : nat) := Id.run do {
       sum := sum + j;
       cells := cells + 1;
     };
-    let sum := cells;
-    cells := sum + 1;
+    let snapshot := cells;
+    cells := snapshot + 1;
   };
   return (sum, cells);
 }.
@@ -23,11 +23,11 @@ Proof. reflexivity. Qed.
 Example empty_range : nested 0 = (0, 0).
 Proof. reflexivity. Qed.
 
-Example index_shadows_cell : Id.run do {
+Example index_uses_cell_bound : Id.run do {
   let mut i := 2;
   let mut rocq_do_state := 0;
-  for i in [0:i] do {
-    rocq_do_state := rocq_do_state + i;
+  for j in [0:i] do {
+    rocq_do_state := rocq_do_state + j;
   };
   return i + rocq_do_state;
 } = 3.
@@ -37,9 +37,9 @@ Definition captures (frame address : nat) : nat * nat := Id.run do {
   let mut frame := frame + 1;
   let mut address := address + frame;
   for i in [0:2] do {
-    let mut frame := address;
-    frame := frame + i;
-    address := frame + 1;
+    let mut current := address;
+    current := current + i;
+    address := current + 1;
   };
   return (frame, address);
 }.
@@ -99,6 +99,9 @@ Fail Definition shadowed_cell := Id.run do {
   x := 2;
   return x;
 }.
+Fail Definition immutable_shadow : nat := Id.run do { let mut x := 0; let x := 2; return x; }.
+Fail Definition mutable_shadow : nat := Id.run do { let mut x := 0; let mut x := 2; return x; }.
+Fail Definition loop_shadow : nat := Id.run do { let mut x := 0; for x in [:2] do { return x; }; return x; }.
 Fail Definition change_cell_type := Id.run do { let mut x := 0; x := true; return x; }.
 Fail Definition assign_immutable_address (outside : LocalState.Address unit nat) : nat := Id.run do {
   let mut total := 1;

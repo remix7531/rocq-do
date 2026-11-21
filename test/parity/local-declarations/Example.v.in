@@ -31,3 +31,8 @@ Definition fallbackExits : nat :=
 @FallbackExits@
 .
 Example fallback_exits : fallbackExits = 1 := eq_refl.
+
+Definition inferredFunction : nat :=
+@InferredFunction@
+.
+Example inferred_capture : inferredFunction = 10 := eq_refl.

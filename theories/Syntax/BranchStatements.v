@@ -30,7 +30,7 @@ Notation "rest" := (BlockExecution.followBranch rest)
   (in custom do_branch_tail at level 0, rest custom do_statement at level 200, only parsing).
 
 Notation "e 'then' '{' yes '}' no" :=
-  (withOperand e (fun flag : bool => if flag then yes else no))
+  (withOperand (conditionValue e) (fun flag : bool => if flag then yes else no))
   (in custom do_condition at level 200, e constr at level 99,
    yes custom do_statements at level 200, no custom do_else at level 1, only parsing).
 
@@ -51,13 +51,13 @@ Notation "h : e 'then' '{' yes '}' no" :=
 
 Notation "'let' p := e 'then' '{' yes '}' no" :=
   (withOperand e
-    (fun value => match value with p => yes | _ => no end))
+    (fun value => patternScope match value with p => patternBody yes | _ => no end))
   (in custom do_condition at level 200, p pattern at level 200, e constr at level 200,
    yes custom do_statements at level 200, no custom do_else at level 1, only parsing).
 
 Notation "'let' p <- action 'then' '{' yes '}' no" :=
   (BlockExecution.bindBlock action
-    (fun value => match value with p => yes | _ => no end))
+    (fun value => patternScope match value with p => patternBody yes | _ => no end))
   (in custom do_condition at level 200, p pattern at level 200,
    action custom do_action_operand at level 0, yes custom do_statements at level 200,
    no custom do_else at level 1, only parsing).
@@ -66,9 +66,29 @@ Notation "'if' branch ; next" := (next branch)
   (in custom do_statement at level 200, branch custom do_condition at level 200,
    next custom do_branch_tail at level 0, only parsing).
 
-Notation "'unless' e body ; next" :=
-  (next (withOperand e (fun flag : bool => if flag then ltac2:(Blocks.elaborate_fallthrough ()) else body)))
-  (in custom do_statement at level 200, e constr at level 0, body custom do_body at level 0,
+Declare Custom Entry do_unless.
+
+Declare Custom Entry do_unless_arguments.
+
+Polymorphic Inductive TestValue {A : Type} (value : A) := knownTest.
+Local Polymorphic Definition testValue {A} {value : A} (_ : TestValue value) := value.
+Local Polymorphic Definition applyTest {Test place State Result}
+    (test : Test) (resume : TestValue test -> BlockExecution.Command place State Result) := resume (knownTest test).
+Arguments applyTest {Test place State Result} & test resume.
+
+Notation "'do' '{' body '}'" :=
+  (fun predicate => if conditionValue (testValue predicate) then ltac2:(Blocks.elaborate_fallthrough ()) else body)
+  (in custom do_unless_arguments at level 0, body custom do_statements at level 200, only parsing).
+
+Local Set Warnings "-level-0-notation-not-closed".
+Notation "x tail" := (fun f => declareLocal arg := x in applyTest (testValue f arg) tail)
+  (in custom do_unless_arguments at level 0, x constr at level 0, tail custom do_unless_arguments at level 0, only parsing).
+
+Notation "test tail" := (declareLocal f := test in applyTest f tail)
+  (in custom do_unless at level 1, test constr at level 0, tail custom do_unless_arguments at level 0, only parsing).
+
+Notation "'unless' branch ; next" := (next branch)
+  (in custom do_statement at level 200, branch custom do_unless at level 1,
    next custom do_branch_tail at level 0, only parsing).
 
 Local Ltac mark_cases arms index :=

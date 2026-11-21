@@ -11,6 +11,10 @@ def whenClear (_flag : Bool) (_h : Not (_flag = true)) := 20
 abbrev inBudget (n : Nat) := n < 15
 def snapshot {n : Nat} (_ : inBudget n) := n
 
+def unnamed (n : Nat) : Nat :=
+@Unnamed@
+#guard unnamed 0 == 1 && unnamed 20 == 2
+
 def payload (flag : Bool) (item : Option Nat) : Payload flag :=
 @BODY@
 

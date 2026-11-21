@@ -1,0 +1,4 @@
+do {
+  try { emit 7; return 7; } finally { emit 8; };
+  return 99;
+}

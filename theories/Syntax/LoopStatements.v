@@ -1,6 +1,9 @@
 (* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
    SPDX-License-Identifier: MIT *)
 
+Set Universe Polymorphism.
+Unset Universe Minimization ToSet.
+
 From Do.Syntax Require Import Blocks StatementOperands.
 From Do.Semantics Require Import FiniteIteration.
 From Stdlib Require Import List PeanoNat.
@@ -33,14 +36,15 @@ Local Set Warnings "-level-0-notation-not-closed".
 
 Notation "i 'in' xs body" :=
   (fun rest => withOperand (xs FiniteIteration.cursorBuilder)
-    (fun items => FiniteIteration.forCursor items (fun i => body) rest))
+    (fun items => FiniteIteration.forCursor items (fun i => freshLocal (fun i : unit => tt) in body) rest))
   (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
    body custom do_body at level 0, only parsing).
 
 Notation "i 'in' xs , j 'in' ys body" :=
   (fun rest => withOperand (FiniteIteration.zipRightFirst (ys FiniteIteration.cursorBuilder)
       (xs FiniteIteration.cursorBuilder)) (fun items => FiniteIteration.forCursor items
-     (fun pair => let i := fst pair in let j := snd pair in body) rest))
+     (fun pair => freshLocal (fun i : unit => tt) in freshLocal (fun j : unit => tt) in
+       let i := fst pair in let j := snd pair in body) rest))
   (in custom do_loop at level 0, i name, j name, xs custom do_collection at level 0,
    ys custom do_collection at level 0, body custom do_body at level 0, only parsing).
 
@@ -48,7 +52,7 @@ Notation "h : i 'in' xs body" :=
   (fun rest => FiniteIteration.forMembersWithInitializer
     ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
       Constr.Pretype.pretype flags expected preterm:($preterm:xs FiniteIteration.listBuilder)))
-    (fun _ i h => body) rest)
+    (fun _ i h => freshLocal (fun i : unit => tt) in freshLocal (fun h : unit => tt) in body) rest)
   (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
    body custom do_body at level 0, only parsing).
 

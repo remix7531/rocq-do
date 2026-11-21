@@ -48,7 +48,7 @@ Local Ltac2 action_hole hypotheses :=
   let index := next_occurrence count constr:(O) in
   open_constr:(actionHole $scope $index).
 
-Local Ltac2 result_application ty :=
+Ltac2 result_application ty :=
   let decompose ty := lazy_match! ty with ?monad ?value => (monad, value) end in
   Control.plus (fun () => decompose ty) (fun _ => decompose (Std.eval_hnf ty)).
 

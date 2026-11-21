@@ -23,11 +23,10 @@ Notation "e" := (ltac2:(Blocks.elaborate_return_operand e))
 Notation "'return' body" := (ltac2:(Blocks.elaborate_block preterm:(BlockExecution.run) body))
   (at level 200, body custom do_implicit_return at level 0, only parsing).
 
-Notation "'unless' e body" :=
+Notation "'unless' branch" :=
   (BlockExecution.runMonadic BlockExecution.run (fun _ : BlockExecution.MonadicStart =>
-    implicitBody (BlockExecution.followBranch (ActionSequencing.monadicGive (fun _ => tt))
-      (withOperand e (fun flag : bool => if flag then BlockExecution.finish else body)))))
-  (at level 200, e constr at level 0, body custom do_body at level 0, only parsing).
+    implicitBody (BlockExecution.followBranch (ActionSequencing.monadicGive (fun _ => tt)) branch)))
+  (at level 200, branch custom do_unless at level 1, only parsing).
 
 Notation "'for' loop" :=
   (BlockExecution.runMonadic BlockExecution.run (fun _ : BlockExecution.MonadicStart =>
@@ -45,10 +44,8 @@ Local Set Warnings "-level-0-notation-not-closed".
 Notation "'for' loop" := (FiniteIteration.loopThen loop (BlockExecution.yieldValue tt))
   (in custom do_action_operand at level 0, loop custom do_loop at level 0, only parsing).
 
-Notation "'unless' e body" :=
-  (BlockExecution.followBranch (BlockExecution.yieldValue tt)
-    (withOperand e (fun flag : bool => if flag then BlockExecution.finish else body)))
-  (in custom do_action_operand at level 0, e constr at level 0, body custom do_body at level 0, only parsing).
+Notation "'unless' branch" := (BlockExecution.followBranch (BlockExecution.yieldValue tt) branch)
+  (in custom do_action_operand at level 0, branch custom do_unless at level 1, only parsing).
 
 Notation "'try' '{' body '}' clauses" := (ExceptionHandling.tryWhole body clauses)
   (in custom do_action_operand at level 0, body custom do_statements at level 200,
@@ -57,10 +54,8 @@ Notation "'try' '{' body '}' clauses" := (ExceptionHandling.tryWhole body clause
 Notation "'for' loop" := (capturedControl (FiniteIteration.loopThen loop (BlockExecution.yieldValue tt)))
   (in custom do_nested_operand at level 0, loop custom do_loop at level 0, only parsing).
 
-Notation "'unless' e body" :=
-  (capturedControl (BlockExecution.followBranch (BlockExecution.yieldValue tt)
-    (withOperand e (fun flag : bool => if flag then BlockExecution.finish else body))))
-  (in custom do_nested_operand at level 0, e constr at level 0, body custom do_body at level 0, only parsing).
+Notation "'unless' branch" := (capturedControl (BlockExecution.followBranch (BlockExecution.yieldValue tt) branch))
+  (in custom do_nested_operand at level 0, branch custom do_unless at level 1, only parsing).
 
 Notation "'try' '{' body '}' clauses" := (capturedControl (ExceptionHandling.tryWhole body clauses))
   (in custom do_nested_operand at level 0, body custom do_statements at level 200,

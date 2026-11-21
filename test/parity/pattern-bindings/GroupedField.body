@@ -1,0 +1,4 @@
+Id.run do {
+  let (some true) := input | return 5;
+  return 7;
+}

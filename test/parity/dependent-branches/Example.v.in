@@ -16,6 +16,12 @@ Definition inBudget (n : nat) := n < 15.
   {| Decidable_witness := Nat.ltb n 15; Decidable_spec := Nat.ltb_lt n 15 |}.
 Definition snapshot {n : nat} (_ : inBudget n) := n.
 
+Definition unnamed (n : nat) : nat :=
+@Unnamed@
+.
+Example unnamed_true : unnamed 0 = 1 := eq_refl.
+Example unnamed_false : unnamed 20 = 2 := eq_refl.
+
 Definition payload (flag : bool) (item : option nat) : Payload flag :=
 @BODY@
 .

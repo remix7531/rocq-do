@@ -22,3 +22,7 @@ private def untilTwo (n : Nat) := if n == 2 then none else some n
 private def fallbackExits : Nat :=
 @FallbackExits@
 #guard fallbackExits == 1
+
+private def inferredFunction : Nat :=
+@InferredFunction@
+#guard inferredFunction == 10

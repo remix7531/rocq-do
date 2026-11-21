@@ -1,6 +1,9 @@
 (* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
    SPDX-License-Identifier: MIT *)
 
+Set Universe Polymorphism.
+Unset Universe Minimization ToSet.
+
 From Do.Semantics Require Import BlockExecution.
 From Do.Semantics Require Import ActionSequencing.
 From Stdlib.Classes Require Import DecidableClass.

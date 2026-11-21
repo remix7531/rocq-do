@@ -12,3 +12,13 @@ Example refined_value : refined = 3 := eq_refl.
 Program Definition witnessed (P : nat -> Prop) (x : nat) (proof : P x) : {y : nat | P y} :=
   Id.run do { return exist _ x _; }.
 Next Obligation. intros. assumption. Qed.
+
+Set Universe Polymorphism.
+Module Type Identity.
+  Parameter identity@{u} : forall A : Type@{u}, A -> A.
+End Identity.
+
+Module LocalIdentity <: Identity.
+  Definition identity@{u} (A : Type@{u}) (x : A) : A :=
+    Id.run do { let mut cell := x; let observed := cell; cell := observed; return cell; }.
+End LocalIdentity.

@@ -1,0 +1,4 @@
+do {
+  let 3 <- input | return 5;
+  return 7;
+}

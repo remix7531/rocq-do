@@ -1,6 +1,9 @@
 (* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
    SPDX-License-Identifier: MIT *)
 
+Set Universe Polymorphism.
+Unset Universe Minimization ToSet.
+
 From Do.Semantics Require Import BranchSelection.
 From Do.Syntax Require Import StatementOperands Blocks ActionStatements BranchStatements.
 From Ltac2 Require Import Ltac2.
@@ -12,7 +15,7 @@ Local Definition atDeclaration {State Value} (cells : State) (operand : State ->
 Arguments atDeclaration {State Value} & cells operand.
 
 Notation "'let' ( x , y ) := e ; rest" :=
-  (withOperand e (fun pair => let '(x, y) := pair in rest))
+  (withOperand e (fun pair => patternScope let '(x, y) := pair in patternBody rest))
   (in custom do_statement at level 200, x pattern at level 200, y pattern at level 200,
    e constr at level 200, rest custom do_statements at level 200, only parsing).
 
@@ -35,7 +38,7 @@ Notation "'continue'" := BlockExecution.continueLoop (in custom do_pattern_exit 
 
 Notation "'let' ( p ) := e | fallback ; rest" :=
   (withOperand e
-    (fun value => match true, value with true, p => rest | _, _ => fallback end))
+    (fun value => patternScope match value with p => patternBody rest | _ => fallback end))
   (in custom do_statement at level 200, p pattern at level 200, e constr at level 200,
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
 
@@ -84,43 +87,127 @@ Local Notation "'selectConstructor' value ctor success failure" :=
   (constructorCase value ctor ltac2:(ltac1:(constructor_case)) success failure)
   (at level 1, value at level 0, ctor at level 0, success at level 0, failure at level 0, only parsing).
 
-Notation "'let' ctor := e | fallback ; rest" :=
-  (withOperand e (fun value => selectConstructor value ctor rest fallback))
-  (in custom do_statement at level 200, ctor constr at level 0, e constr at level 200,
-   fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
-
-Notation "'let' ctor x .. y := e | fallback ; rest" :=
-  (withOperand e (fun value => selectConstructor value ctor (fun x => .. (fun y => rest) ..) fallback))
-  (in custom do_statement at level 200, ctor constr at level 0, x closed binder, y closed binder, e constr at level 200,
+Notation "'let' p := e | fallback ; rest" :=
+  (withOperand e (fun value => patternScope match value with p => patternBody rest | _ => fallback end))
+  (in custom do_statement at level 200, p constr at level 0 as pattern, e constr at level 200,
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ( x , y ) <- action ; rest" :=
-  (BlockExecution.bindBlock action (fun pair => let '(x, y) := pair in rest))
+  (BlockExecution.bindBlock action (fun pair => patternScope let '(x, y) := pair in patternBody rest))
   (in custom do_statement at level 200, x pattern at level 200, y pattern at level 200,
    action custom do_action_operand at level 0, rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ( p ) <- action | fallback ; rest" :=
   (BlockExecution.bindBlock action
-    (fun value => match true, value with true, p => rest | _, _ => fallback end))
+    (fun value => patternScope match value with p => patternBody rest | _ => fallback end))
   (in custom do_statement at level 200, p pattern at level 200, action custom do_action_operand at level 0,
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
 
-Notation "'let' ctor <- action | fallback ; rest" :=
-  (BlockExecution.bindBlock action (fun value => selectConstructor value ctor rest fallback))
-  (in custom do_statement at level 200, ctor constr at level 0, action custom do_action_operand at level 0,
+Notation "'let' p <- action | fallback ; rest" :=
+  (BlockExecution.bindBlock action (fun value => patternScope match value with p => patternBody rest | _ => fallback end))
+  (in custom do_statement at level 200, p constr at level 0 as pattern, action custom do_action_operand at level 0,
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
 
-Notation "'let' ctor x .. y <- action | fallback ; rest" :=
-  (BlockExecution.bindBlock action (fun value => selectConstructor value ctor (fun x => .. (fun y => rest) ..) fallback))
-  (in custom do_statement at level 200, ctor constr at level 0, x closed binder, y closed binder,
+Declare Custom Entry do_pattern_source.
+
+Notation ":= e" := (fun rest => withOperand e rest)
+  (in custom do_pattern_source at level 200, e constr at level 200, only parsing).
+Notation "<- action" := (BlockExecution.bindBlock action)
+  (in custom do_pattern_source at level 200, action custom do_action_operand at level 0, only parsing).
+
+Local Notation "'fieldPattern' p => body" :=
+  (fun field => patternScope match true, field with
+   | true, p => patternBody body | _, _ => ltac2:(intros; exact None) end)
+  (at level 200, p constr at level 0 as pattern, body at level 200, only parsing).
+
+Local Definition orFallback {R} (selected : option R) (fallback : R) :=
+  match selected with Some value => value | None => fallback end.
+Arguments orFallback {R} & selected fallback.
+
+Local Notation "'patternResult' matchResult 'otherwise' fallback" := (orFallback matchResult fallback)
+  (at level 200, matchResult at level 0, fallback at level 200, only parsing).
+
+Notation "'let' ctor x .. y source | fallback ; rest" :=
+  (ActionSequencing.withBinding source (fun value =>
+    patternResult (selectConstructor value ctor (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None)
+      otherwise fallback))
+  (in custom do_statement at level 200, ctor constr at level 0, x constr at level 0 as pattern,
+   y constr at level 0 as pattern, source custom do_pattern_source at level 200,
+   fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
+
+Notation "'let' ctor ( nested x .. y ) := e | fallback ; rest" :=
+  (withOperand e (fun value =>
+    patternResult (selectConstructor value ctor (fun field =>
+      selectConstructor field nested (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None) None)
+      otherwise fallback))
+  (in custom do_statement at level 200, ctor constr at level 0, nested constr at level 0,
+   x constr at level 0 as pattern, y constr at level 0 as pattern,
+   e constr at level 200, fallback custom do_pattern_exit at level 200,
+   rest custom do_statements at level 200, only parsing).
+
+Notation "'let' ctor ( nested x .. y ) <- action | fallback ; rest" :=
+  (BlockExecution.bindBlock action (fun value =>
+    patternResult (selectConstructor value ctor (fun field =>
+      selectConstructor field nested (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None) None)
+      otherwise fallback))
+  (in custom do_statement at level 200, ctor constr at level 0, nested constr at level 0,
+   x constr at level 0 as pattern, y constr at level 0 as pattern,
    action custom do_action_operand at level 0, fallback custom do_pattern_exit at level 200,
+   rest custom do_statements at level 200, only parsing).
+
+Notation "'let' ctor ( nested x .. y ) a .. b source | fallback ; rest" :=
+  (ActionSequencing.withBinding source (fun value =>
+    patternResult (selectConstructor value ctor (fun field => fieldPattern a => .. (fieldPattern b =>
+      selectConstructor field nested (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None) ..) None)
+      otherwise fallback))
+  (in custom do_statement at level 200, ctor constr at level 0, nested constr at level 0,
+   x constr at level 0 as pattern, y constr at level 0 as pattern,
+   a constr at level 0 as pattern, b constr at level 0 as pattern,
+   source custom do_pattern_source at level 200, fallback custom do_pattern_exit at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' f b .. c : U := e ; rest" :=
   (BlockExecution.pureLet (fun cells => fun b => .. (fun c => (atDeclaration cells (readOperand e) : U)) ..)
     (fun f => rest))
-  (in custom do_statement at level 200, f constr at level 0 as name, b closed binder, c closed binder,
+  (in custom do_statement at level 200, f constr at level 0 as name, b constr at level 0 as pattern,
+   c constr at level 0 as pattern,
    U constr at level 200, e constr at level 200, rest custom do_statements at level 200, only parsing).
+
+Local Definition parameter {R} (T : Type) (body : T -> R) := body.
+
+Declare Custom Entry do_function_result.
+
+Notation ": U := e" := (fun cells => (atDeclaration cells (readOperand e) : U))
+  (in custom do_function_result at level 200, U constr at level 200, e constr at level 200, only parsing).
+
+Notation ":= e" := (readOperand e)
+  (in custom do_function_result at level 200, e constr at level 200, only parsing).
+
+Notation "b .. c : U := e" :=
+  (fun cells => fun b => .. (fun c => (atDeclaration cells (readOperand e) : U)) ..)
+  (in custom do_function_result at level 200, b closed binder, c closed binder,
+   U constr at level 200, e constr at level 200, only parsing).
+
+Notation "b .. c := e" :=
+  (fun cells => fun b => .. (fun c => atDeclaration cells (readOperand e)) ..)
+  (in custom do_function_result at level 200, b closed binder, c closed binder,
+   e constr at level 200, only parsing).
+
+Notation "'let' f ( x : T ) result ; rest" :=
+  (BlockExecution.pureLet (fun cells => fun x : T => atDeclaration cells result)
+    (fun f => rest))
+  (in custom do_statement at level 200, f constr at level 0 as name, x constr at level 0 as name,
+   T constr at level 200, result custom do_function_result at level 200,
+   rest custom do_statements at level 200, only parsing).
+
+Notation "'let' f ( h x .. y : T ) result ; rest" :=
+  (BlockExecution.pureLet (fun cells => fun h : T => parameter T (fun x => ..
+    (parameter T (fun y => atDeclaration cells result)) ..))
+    (fun f => rest))
+  (in custom do_statement at level 200, f constr at level 0 as name, h constr at level 0 as name,
+   x constr at level 0 as name, y constr at level 0 as name,
+   T constr at level 200, result custom do_function_result at level 200,
+   rest custom do_statements at level 200, only parsing).
 
 Notation "'let' 'rec' f ( x : T ) : U := e ; rest" :=
   (BlockExecution.pureLet (fun cells => fix f (x : T) : U := atDeclaration cells (readOperand e))
@@ -135,7 +222,8 @@ Notation "" := (fun _ => None) (in custom do_equations at level 0, only parsing)
 
 Notation "'|' p => rhs more" :=
   (MatchCases.firstMatch
-    (fun value => match true, value with true, p => MatchCases.matched (readOperand rhs) | _, _ => None end)
+    (fun value => patternScope match true, value with
+     | true, p => patternBody (MatchCases.matched (readOperand rhs)) | _, _ => None end)
     more)
   (in custom do_equations at level 1, p pattern at level 200, rhs constr at level 200,
    more custom do_equations at level 1, only parsing).

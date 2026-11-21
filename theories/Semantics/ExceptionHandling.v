@@ -1,6 +1,9 @@
 (* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
    SPDX-License-Identifier: MIT *)
 
+Set Universe Polymorphism.
+Unset Universe Minimization ToSet.
+
 From ExtLib.Structures Require Import Monad MonadExc.
 From ExtLib.Data.Monads Require Import StateMonad EitherMonad IdentityMonad ReaderMonad.
 From Do.Semantics Require Import BlockExecution.
