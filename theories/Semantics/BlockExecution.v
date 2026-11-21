@@ -12,7 +12,7 @@ Module Id.
 End Id.
 
 Inductive LoopExit := Break | Continue.
-Monomorphic Inductive Place := Returning | Body (Jump : Type) | Binding (Jump Value : Type).
+Inductive Place := Returning | Body (Jump : Type) | Binding (Jump Value : Type).
 Definition Iterating := Body LoopExit.
 
 (* A block must produce its result. A statement body can also fall through

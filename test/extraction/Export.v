@@ -1,7 +1,7 @@
 (* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
    SPDX-License-Identifier: MIT *)
 
-From Stdlib Require Import Extraction ExtrOcamlBasic ExtrOcamlNatInt ExtrOcamlChar NArith.
+From Stdlib Require Import Extraction ExtrOcamlBasic ExtrOcamlNatInt ExtrOcamlChar NArith PeanoNat.
 From Do Require Import Notation.
 From ParitySum Require Import Example.
 From Poly1305Parity Require Import Poly1305.
@@ -35,6 +35,14 @@ Definition shortZip (bound : nat) : nat := Id.run do {
   return total;
 }.
 
+Definition firstWitness (bound : nat) : nat := Id.run do {
+  for present : i in [0:bound:2] do {
+    let seen : List.In i (FiniteIteration.stepped 0 bound 2 (Nat.lt_0_succ 1)) := present;
+    return i;
+  };
+  return 9;
+}.
+
 Set Extraction Output Directory ".".
 Extraction "algorithms.ml" sumTo listSum readLE poly1305 tagBytes sharedInitializer
-  firstInRange firstStepped shortZip.
+  firstInRange firstStepped shortZip firstWitness.

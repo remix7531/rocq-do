@@ -6,8 +6,10 @@ SPDX-License-Identifier: MIT
   > From ExtLib.Data.Monads Require Import OptionMonad.
   > From Ltac2 Require Import Ltac2.
   > Set Default Proof Mode "Classic".
-  > Local Notation "'leaf'" := (ltac:(idtac "VISIT"; exact (Some 0))) (at level 0, only parsing).
-  > Local Notation "'layer' inner" := (do { let result := (inner : option nat); let _ <- Some 1; return 2; })
+  > Local Notation "'leaf'" := (ltac2:(Message.print (Message.of_string "VISIT"); exact (Some 0))) (at level 0, only parsing).
+  > Local Notation "'before' inner" := (do { let result := (inner : option nat); let _ <- Some 1; return 2; })
+  >   (at level 10, inner at level 0, only parsing).
+  > Local Notation "'after' inner" := (do { let _ <- Some 1; let result := (inner : option nat); return 2; })
   >   (at level 10, inner at level 0, only parsing).
   > Ltac2 rec count_reads term :=
   >   let total := { contents := 0 } in
@@ -18,10 +20,14 @@ SPDX-License-Identifier: MIT
   >   end.
   > EOF
   $ awk 'BEGIN {
-  >   expr = "leaf"
-  >   for (i = 1; i <= 8; i++) {
-  >     expr = "layer (" expr ")"
-  >     print "Definition depth" i " : option nat := " expr "."
+  >   for (order = 0; order <= 1; order++) {
+  >     expr = "leaf"
+  >     position = order ? "after" : "before"
+  >     for (i = 1; i <= 8; i++) {
+  >       print "Goal True. ltac2:(Message.print (Message.of_string \"BEGIN " position " " i "\"); exact I). Qed."
+  >       expr = position " (" expr ")"
+  >       print "Definition " position i " : option nat := " expr "."
+  >     }
   >   }
   >   for (count = 4; count <= 16; count += 4) {
   >     print "Definition cells" count " : option nat := do {"
@@ -32,5 +38,5 @@ SPDX-License-Identifier: MIT
   >   }
   > }' >> Cost.v
   $ rocq c -q -Q ../../theories Do Cost.v > output
-  $ grep -c '^VISIT$' output
-  8
+  $ awk '/^BEGIN / { key = $0; groups++ } /^VISIT$/ { if (!visits[key]++) visited++ }
+  > END { for (key in visits) if (visits[key] != 1) print key, visits[key]; if (visited != groups || groups != 16) print "Missing initializer visit" }' output

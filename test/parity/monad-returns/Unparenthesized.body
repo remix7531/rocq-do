@@ -1,0 +1,4 @@
+do {
+  let x := <- fetch 2;
+  return <- fetch x;
+}

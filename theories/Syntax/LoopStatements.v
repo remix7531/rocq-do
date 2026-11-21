@@ -16,11 +16,26 @@ Declare Custom Entry do_collection.
 Declare Custom Entry do_collection_arguments.
 Declare Custom Entry do_collection_delimiter.
 
+Declare Scope do_collection_scope.
+Delimit Scope do_collection_scope with do_collection.
+Notation "first '...=' last" := (closedRange first%nat last%nat)
+  (at level 70, only parsing) : do_collection_scope.
+
 Notation "'do'" := loopBody (in custom do_collection_delimiter at level 0, only parsing).
 Notation "," := nextBinder (in custom do_collection_delimiter at level 0, only parsing).
 
-Notation "'do'" := (listEnding loopBody) (in custom do_collection_arguments at level 0, only parsing).
-Notation "," := (listEnding nextBinder) (in custom do_collection_arguments at level 0, only parsing).
+Local Notation "'collectionEnding' delimiter value" :=
+  (ltac2:(let source := Constr.pretype value in
+    lazy_match! Constr.type source with
+    | ClosedRange => Control.refine (fun () => open_constr:(closedEnding $preterm:delimiter $source))
+    | _ => Control.refine (fun () => open_constr:(listEnding $preterm:delimiter $source))
+    end))
+  (at level 1, delimiter at level 0, value at level 0, only parsing).
+
+Notation "'do'" := (fun source => collectionEnding loopBody source)
+  (in custom do_collection_arguments at level 0, only parsing).
+Notation "," := (fun source => collectionEnding nextBinder source)
+  (in custom do_collection_arguments at level 0, only parsing).
 
 Local Set Warnings "-level-0-notation-not-closed".
 Local Set Warnings "-postfix-notation-not-level-1".
@@ -28,9 +43,16 @@ Notation "arg more" := (collectionArgument arg more)
   (in custom do_collection_arguments at level 0, arg constr at level 0,
    more custom do_collection_arguments at level 0, only parsing).
 
-Notation "xs args" := (applyCollection xs args)
+Notation "xs args" := (applyCollection xs%do_collection args)
   (in custom do_collection at level 0, xs constr at level 0,
    args custom do_collection_arguments at level 0, only parsing).
+
+Notation "[ ] sep" := (delimitedSource sep (listSource nil))
+  (in custom do_collection at level 0, sep custom do_collection_delimiter at level 0, only parsing).
+
+Notation "[ x , .. , y ] sep" := (delimitedSource sep (listSource (cons x .. (cons y nil) ..)))
+  (in custom do_collection at level 0, x constr at level 99, y constr at level 99,
+   sep custom do_collection_delimiter at level 0, only parsing).
 
 Notation "[ a : b ] sep" := (delimitedSource sep (rangeSource a%nat b%nat))
   (in custom do_collection at level 0, a constr at level 99, b constr at level 99,
@@ -58,6 +80,19 @@ Notation "i 'in' xs '{' body '}'" :=
   (fun rest => withOperand (collectionValue loopBody (xs FiniteIteration.cursorBuilder))
     (fun items => FiniteIteration.forCursor items (fun i => freshLocal (fun i : unit => tt) in body) rest))
   (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
+   body custom do_statements at level 200, only parsing).
+
+Notation "( p , q ) 'in' xs '{' body '}'" :=
+  (fun rest => withOperand (collectionValue loopBody (xs cursorBuilder))
+    (fun items => forCursor items (fun item => patternScope
+      match item with (p, q) => patternBody body end) rest))
+  (in custom do_loop at level 0, p pattern at level 200, q pattern at level 200,
+   xs custom do_collection at level 0, body custom do_statements at level 200, only parsing).
+
+Notation "( p ) 'in' xs '{' body '}'" :=
+  (fun rest => withOperand (collectionValue loopBody (xs cursorBuilder))
+    (fun items => forCursor items (fun item => patternScope match item with p => patternBody body end) rest))
+  (in custom do_loop at level 0, p pattern at level 200, xs custom do_collection at level 0,
    body custom do_statements at level 200, only parsing).
 
 Inductive Columns (place : BlockExecution.Place) (State Result : Type) : Type :=
@@ -244,17 +279,18 @@ Notation "i 'in' xs tail" :=
    tail custom do_zip_tail at level 0, only parsing).
 
 Notation "h : i 'in' xs '{' body '}'" :=
-  (fun rest => FiniteIteration.forMembersWithInitializer
+  (fun rest => FiniteIteration.forWitnessed
     ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
-      Constr.Pretype.pretype flags expected preterm:(collectionValue loopBody ($preterm:xs FiniteIteration.listBuilder))))
+      Constr.Pretype.pretype flags expected preterm:(collectionValue loopBody ($preterm:xs FiniteIteration.witnessBuilder))))
     (fun _ i h => freshLocal (fun i : unit => tt) in freshLocal (fun h : unit => tt) in body) rest)
   (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
    body custom do_statements at level 200, only parsing).
 
 Local Definition MemberZipCommand {place State Result A}
     (rest : BlockExecution.Command place State Result)
-    (source : ActionSequencing.Initializer place State Result (list A))
-    (columns : forall input x, In x (ActionSequencing.localValue source input) -> Columns place State Result) :=
+    (source : ActionSequencing.Initializer place State Result (Witnessed A))
+    (columns : forall input x, In x (enumeration (ActionSequencing.localValue source input) tt) ->
+       Columns place State Result) :=
   BlockExecution.Command place State Result.
 
 Local Ltac2 compile_member_zip () :=
@@ -269,14 +305,14 @@ Local Ltac2 compile_member_zip () :=
     let program := initialize_columns sources (fun values =>
       let cursor := zipped_cursor values in
       let consume := member_row_function cursor body values 3 in
-      constr:(forMembersZipped $cursor $source $consume $rest)) in
+      constr:(forWitnessedZip $cursor $source $consume $rest)) in
     exact $program
   end.
 
 Notation "h : i 'in' xs tail" :=
   (fun rest => (ltac2:(compile_member_zip ()) : MemberZipCommand rest
     ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
-      Constr.Pretype.pretype flags expected preterm:(collectionValue nextBinder ($preterm:xs FiniteIteration.listBuilder))))
+      Constr.Pretype.pretype flags expected preterm:(collectionValue nextBinder ($preterm:xs FiniteIteration.witnessBuilder))))
     (fun _ =>
       let outerItem := outerBinding (fun i : unit => tt) in
       let outerProof := outerBinding (fun h : unit => tt) in

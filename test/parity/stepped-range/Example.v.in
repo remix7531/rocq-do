@@ -10,3 +10,16 @@ Definition steppedRange (stop : nat) : nat :=
 Example empty : steppedRange 0 = 0 := eq_refl.
 Example exact_stop : steppedRange 6 = 3 := eq_refl.
 Example partial_stride : steppedRange 7 = 9 := eq_refl.
+
+Inductive Box := box (n : nat).
+Definition closedAndPatterns (first last : nat) : nat :=
+@ClosedAndPatterns@
+.
+Example closed : closedAndPatterns 0 3 = 15 := eq_refl.
+Example singleton : closedAndPatterns 2 2 = 13 := eq_refl.
+Example descending : closedAndPatterns 3 1 = 12 := eq_refl.
+
+Fail Definition partial_loop (values : list (option nat)) : nat := Id.run do {
+  for (Some x) in values do { return x; };
+  return 0;
+}.

@@ -39,6 +39,7 @@ let () =
   check_early_exit Algorithms.firstInRange 0;
   check_early_exit Algorithms.firstStepped 0;
   check_early_exit Algorithms.shortZip 7;
+  check_early_exit Algorithms.firstWitness 0;
   let input = open_in Sys.argv.(1) in
   Fun.protect ~finally:(fun () -> close_in input) (fun () ->
     try while true do check_vector (input_line input) done with End_of_file -> ())

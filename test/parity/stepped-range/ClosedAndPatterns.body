@@ -1,0 +1,7 @@
+Id.run do {
+  let mut total := 0;
+  for i in (first...=last) do { total := total + i; };
+  for (x, y) in [(first, 2)] do { total := total + x + y; };
+  for (box x) in [box 3, box 4] do { total := total + x; };
+  return total;
+}

@@ -5,6 +5,12 @@ From Do Require Import Notation.
 
 Abbreviation none := None.
 
+Definition unparenthesized (fetch : nat -> option nat) : option nat :=
+@Unparenthesized@
+.
+Example both_calls : unparenthesized (fun n => Some (S n)) = Some 4 := eq_refl.
+Example second_call_fails : unparenthesized (fun n => if Nat.eqb n 2 then Some 3 else None) = None := eq_refl.
+
 Definition returns (supply : nat -> option nat) (exitBefore exitInLoop : bool) : option (option nat) :=
 @BODY@
 .

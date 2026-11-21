@@ -73,6 +73,15 @@ Notation "'let' x <- e ; rest" :=
   (in custom do_statement at level 200, x constr at level 0 as name, e custom do_action_operand at level 0,
    rest custom do_statements at level 200, only parsing).
 
+Notation "'let' x := <- e ; rest" :=
+  (BlockExecution.bindBlock e (fun x => freshLocal (fun x : unit => tt) in rest))
+  (in custom do_statement at level 200, x constr at level 0 as name, e custom do_action_operand at level 0,
+   rest custom do_statements at level 200, only parsing).
+
+Notation "'return' <- e ; tail" := (ltac2:(Blocks.elaborate_return_operand e))
+  (in custom do_statement at level 200, e custom do_nested_operand at level 0,
+   tail custom do_statements at level 200, only parsing).
+
 Notation "'let' 'mut' x <- e ; rest" :=
   (BlockExecution.bindBlock e (fun value => BlockExecution.allocate (fun _ => value) (ownedMutable x in rest)))
   (in custom do_statement at level 200, x ident, e custom do_action_operand at level 0,

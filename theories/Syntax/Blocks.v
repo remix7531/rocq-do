@@ -52,8 +52,10 @@ Ltac2 elaborate_block start body :=
       "A bare do block needs a monadic result. Use Id.run do for a pure result."
   | _ => ()
   end;
-  exact (BlockExecution.runMonadic $preterm:start
-    (fun _ : BlockExecution.MonadicStart => let boundary := BlockExecution.monadicBoundary $expected in $preterm:body)).
+  Control.unshelve (fun () => Control.refine (fun () =>
+    Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+      (Constr.Pretype.expected_oftype expected) preterm:(BlockExecution.runMonadic $preterm:start
+        (fun _ : BlockExecution.MonadicStart => let boundary := BlockExecution.monadicBoundary $expected in $preterm:body)))).
 
 Local Polymorphic Definition atCurrentTarget {place State Result}
     (body : (BlockExecution.Command place State Result -> Result) -> Result) :
@@ -173,9 +175,12 @@ Local Ltac2 rec specialize_command term :=
     LocalState.snapshotAt LocalState.cellValue LocalState.olderCells
     LocalState.read LocalState.load LocalState.store LocalState.earlierSlot LocalState.newestSlot
     FiniteIteration.loopThen FiniteIteration.forCursor
+    FiniteIteration.forWitnessed FiniteIteration.forWitnessedZip FiniteIteration.memberCursor
+    FiniteIteration.witnessBuilder FiniteIteration.witnessedInterval FiniteIteration.witnessedStepped
     FiniteIteration.buildList FiniteIteration.buildStepped FiniteIteration.buildInterval
     FiniteIteration.listSource FiniteIteration.rangeSource FiniteIteration.steppedSource
     FiniteIteration.delimitedSource FiniteIteration.listEnding FiniteIteration.collectionValue
+    FiniteIteration.closedEnding FiniteIteration.rangeStart FiniteIteration.rangeLast
     FiniteIteration.applyCollection FiniteIteration.collectionArgument
     FiniteIteration.cursorBuilder BranchSelection.wholeBranch
     BranchSelection.namedConditionWithInitializer

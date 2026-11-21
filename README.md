@@ -96,7 +96,7 @@ A bare or patterned catch uses `ExceptionHandling.DefaultException`. The default
 
 For indexed list writes, import `From Do Require Import ListUpdate.` in Rocq and use `open List (set)` in Lean. The shared statement is `xs := set xs i value;`. Indices start at zero. An out-of-bounds write returns the original list. [Indexed writes in both provers](test/parity/indexed-assignment/Algorithm.body)
 
-Finite range bounds and strides use Rocq `nat`, including inside a block computing on binary naturals under `N_scope`. Use an explicit conversion such as `N.to_nat` for a binary bound. Ranges exclude their upper bound. A stepped range requires a positive stride. A zipped loop initializes the secondary collections in source order, then evaluates the primary collection. It stops at the shortest input. [Range fixtures](test/parity/stepped-range), [Effectful zip](test/parity/zip-order)
+Finite range bounds and strides use Rocq `nat`, including inside a block computing on binary naturals under `N_scope`. Use an explicit conversion such as `N.to_nat` for a binary bound. The range `[first:past]` excludes `past`. The range `(first...=last)` includes `last`. A stepped range requires a positive stride. A zipped loop initializes the secondary collections in source order, then evaluates the primary collection. It stops at the shortest input. [Range fixtures](test/parity/stepped-range), [Effectful zip](test/parity/zip-order)
 
 For recursion on tree height, the shared body can test `height = 0` and visit both children at `height - 1`. Rocq uses a `Decidable` instance for the named condition, a `Program Fixpoint` with measure `N.to_nat height`, and a local `descend` notation carrying the decrease proof. Lean supplies its own `descend` macro, `termination_by height` and `decreasing_by all_goals omega`. [Shared traversal](test/parity/tree-recursion/Algorithm.body), [Rocq declaration](test/parity/tree-recursion/Example.v.in), [Lean declaration](test/parity/tree-recursion/Example.lean.in)
 
@@ -105,6 +105,8 @@ The executable definitions live under `Do.Semantics`. For a range loop whose bod
 Import `From Do.Semantics Require Import Equations.` for rewrite lemmas about sequencing, assignment and finite loops. `execute_loop_step` exposes the first iteration, its updated cells and the continuation selected by fallthrough, break or continue. [Command equations](theories/Semantics/Equations.v)
 
 Run `dune build @test/extraction/runtest-rocq` in the development shell to extract the list sum, `readLE` and Poly1305, compile the OCaml output and run the reference vectors. [Extraction declarations](test/extraction/Export.v), [Executable checks](test/extraction/check_extraction.ml)
+
+With `refine`, a hole in an action-bearing return becomes a proof goal. A witness indexed by `(<- action)` can be supplied as a function of the bound value. `Program` recognizes obligations in a direct pure `Id.run do { return e; }` operand. For a monadic block, place a proof hole in a native Gallina binding before the block, for example `let witness : forall n, P n := _ in do { let n <- action; return exist _ n (witness n); }`. Rocq 9.2's Ltac2 pretyping interface does not mark a hole inside the monadic operand as a Program obligation. [Proof construction tests](test/rocq/Elaboration.v)
 
 ## Extending the notation in Rocq
 

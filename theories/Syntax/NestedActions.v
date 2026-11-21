@@ -68,7 +68,16 @@ Local Ltac2 with_action_scope monad lower :=
   let name := Fresh.in_goal @operandScope in
   let count := open_constr:(_ : nat) in
   let body := Constr.in_context name open_constr:(OperandScope $monad $count)
-    (fun () => lower (fun () => close_count count; Std.eval_hnf count)) in
+    (fun () =>
+      let ready := lower (fun () => close_count count; Std.eval_hnf count) in
+      if Constr.has_evar ready then (
+        (* A user hole inherits the temporary scope in its context. Clearing
+           that scope restricts the hole before it leaves the operand. *)
+        let saved := Fresh.in_goal @lowered in
+        Std.pose (Some saved) ready;
+        Std.clear [name];
+        let result := Control.hyp saved in exact $result)
+      else exact $ready) in
   lazy_match! body with (fun _ : OperandScope _ _ => ?ready) => exact $ready end.
 
 Local Ltac2 rec check_eager term :=
@@ -120,6 +129,28 @@ Local Ltac2 rec lift_actions lift term index count finish :=
 
 Local Ltac2 bind_action monad action next := constr:(@bind $monad _ _ _ $action $next).
 
+(* A proof indexed by an action result must be valid in the continuation,
+   where the result is a variable. Keep the same proof hole for copied uses. *)
+Local Ltac2 rec generalize_indexed_holes term :=
+  match Constr.Unsafe.kind term with
+  | Constr.Unsafe.Evar _ _ =>
+    if Constr.Unsafe.is_closed term then
+      let ty := Std.eval_hnf (Constr.type term) in
+      lazy_match! ty with
+      | context [@pending ?monad ?a ?action ?hole] =>
+        let marker := constr:(@pending $monad $a $action $hole) in
+        let abstracted := eval pattern $marker in $ty in
+        lazy_match! abstracted with ?family _ =>
+          let witness := open_constr:(_ : forall value : $a, $family value) in
+          Std.unify term constr:($witness $marker);
+          generalize_indexed_holes witness
+        end
+      | _ => ()
+      end
+    else ()
+  | _ => Constr.Unsafe.iter generalize_indexed_holes term
+  end.
+
 Ltac2 elaborate_nested operand action := StatementOperands.with_frame (fun () =>
   let (monad, result) := result_application (Control.goal ()) in
   let expected := if action then Control.goal () else result in
@@ -131,10 +162,10 @@ Ltac2 elaborate_nested operand action := StatementOperands.with_frame (fun () =>
     | context [@pending _ _ _ _] =>
         StatementOperands.require_monadic ();
         check_eager term;
+        if Constr.has_evar term then generalize_indexed_holes term else ();
         let bind _ action next := bind_action monad action next in
-        let ready := lift_actions bind term constr:(O) count (fun value =>
-          if action then value else constr:(@ret $monad _ _ $value)) in
-        exact $ready
+        lift_actions bind term constr:(O) count (fun value =>
+          if action then value else constr:(@ret $monad _ _ $value))
     end)).
 
 Ltac2 elaborate_operand operand := elaborate_nested operand false.
@@ -247,7 +278,7 @@ Ltac2 elaborate_initializer_in_frame elaborate :=
             (Constr.Pretype.expected_oftype value) in
           let _ := close () in exact (capturedExpression $expression)) in
         compile_initializer place state result source (close ())) in
-      lazy_match! scoped with (fun _ => ?ready) => exact $ready end)
+      lazy_match! scoped with (fun _ => ?ready) => ready end)
   end.
 
 Ltac2 elaborate_control_initializer elaborate :=

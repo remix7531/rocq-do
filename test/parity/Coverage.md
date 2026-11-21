@@ -26,6 +26,7 @@ The parser names below come from the pinned Lean release. A fixture name identif
 | `doFor` | Iterating over a list of readings | [Elevation](elevation/Algorithm.body) |
 | `doFor` | A stepped range zipped with a list until the shorter input ends, and a list membership binder | [Weighted samples](weighted-samples/Algorithm.body) |
 | `doFor` | Positive strides and empty ranges. Secondary collections initialize in source order before the primary collection. The loop stops at the shortest input | [Stepped range](stepped-range/Algorithm.body), [Both producers fail](zip-order/Algorithm.body), [Four collections](zip-order/FourCollections.body), [Membership proof](zip-order/MemberZip.body) |
+| `doFor` | An inclusive bounded range and irrefutable pair and constructor patterns over list literals | [Closed range and loop patterns](stepped-range/ClosedAndPatterns.body) |
 | `doReturn`, `doBreak`, `doContinue` | A result from inside two loops, an inner loop exit and a skipped iteration | [Grid search](grid-search/Algorithm.body) |
 | `doNested`, `doReturn` | A standalone braced block can update enclosing locals or return from its function. An independent `Id.run do` inside it uses a bare unit return | [Local declarations](local-declarations/Algorithm.body) |
 | `doLetArrow`, `doReassignArrow`, `doExpr` | `<-` bindings, mutable action assignments, standalone and final actions, and a parenthesized `do` action on the right of `<-` | [Monadic sequencing](monad/Algorithm.body) |

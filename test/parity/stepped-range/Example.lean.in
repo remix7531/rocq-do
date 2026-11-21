@@ -7,3 +7,13 @@ def steppedRange (stop : Nat) : Nat :=
 #guard steppedRange 0 == 0
 #guard steppedRange 6 == 3
 #guard steppedRange 7 == 9
+
+inductive Box where
+  | box (n : Nat)
+open Box
+def closedAndPatterns (first last : Nat) : Nat :=
+@ClosedAndPatterns@
+
+#guard closedAndPatterns 0 3 == 15
+#guard closedAndPatterns 2 2 == 13
+#guard closedAndPatterns 3 1 == 12

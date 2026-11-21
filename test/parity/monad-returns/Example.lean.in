@@ -1,6 +1,11 @@
 -- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
 -- SPDX-License-Identifier: MIT
 
+def unparenthesized (fetch : Nat -> Option Nat) : Option Nat :=
+@Unparenthesized@
+#guard unparenthesized (fun n => some (n + 1)) == some 4
+#guard unparenthesized (fun n => if n == 2 then some 3 else none) == none
+
 def returns (supply : Nat -> Option Nat) (exitBefore exitInLoop : Bool) : Option (Option Nat) :=
 @BODY@
 
