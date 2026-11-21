@@ -18,8 +18,7 @@ Notation "'let' ( x , y ) := e ; rest" :=
 
 Declare Custom Entry do_pattern_exit.
 
-Notation "'return' e" := (ltac2:(Blocks.elaborate_return (fun () =>
-  first [ StatementOperands.elaborate_operand e | NestedActions.elaborate_operand e ])))
+Notation "'return' e" := (ltac2:(Blocks.elaborate_return_operand e))
   (in custom do_pattern_exit at level 200, e constr at level 200, only parsing).
 
 Notation "'break'" := BlockExecution.breakLoop (in custom do_pattern_exit at level 0, only parsing).
@@ -135,13 +134,9 @@ Notation "'|' p => rhs more" :=
 
 (* Compile the clauses to a constructor tree. The guard checker then sees
    each recursive argument under the match that exposed its constructor. *)
-Local Definition equationChoices {State Arg} (_ : State) (Result : Type)
-    (choices : Arg -> option (State -> Result)) := choices.
-Arguments equationChoices {State Arg} & _ Result choices.
-
 Local Ltac compile_equations choices cells :=
   let rec select choice :=
-    let reduced := eval cbv beta iota zeta delta [equationChoices MatchCases.firstMatch MatchCases.matched] in choice in
+    let reduced := eval cbv beta iota zeta delta [MatchCases.firstMatch MatchCases.matched] in choice in
     match reduced with
     | Some ?operand => exact (operand cells)
     | None => fail 1 "Nonexhaustive recursive equations."
@@ -155,15 +150,23 @@ Local Ltac compile_equations choices cells :=
     end in
   select choices.
 
-Local Notation "'runEquations' choices cells" :=
-  (ltac2:(let arms := Constr.pretype choices in
-    let snapshot := Constr.pretype cells in
-    ltac1:(choices cells |- compile_equations choices cells) (Ltac1.of_constr arms) (Ltac1.of_constr snapshot)))
-  (at level 1, choices at level 0, cells at level 0, only parsing).
+(* Resolve clause identifiers before introducing the snapshot and fixpoint binders. *)
+Local Definition recursiveEquations {State} (Arg Result : Type)
+    (choices : (Arg -> Result) -> Arg -> option (State -> Result))
+    (run : let arms := choices in State -> Arg -> Result) := run.
+Arguments recursiveEquations {State} & Arg Result choices run.
+
+Local Ltac fix_equations :=
+  let arms := fresh "arms" in intro arms;
+  let choices := eval unfold arms in arms in
+  let cells := fresh "cells" in intro cells;
+  let recurse := fresh "recurse" in fix recurse 1;
+  let arg := fresh "arg" in intro arg;
+  compile_equations constr:(choices recurse arg) cells.
 
 Notation "'let' 'rec' f : T -> U equations ; rest" :=
   (BlockExecution.pureLet
-    (fun cells => fix f (arg : T) : U := runEquations (equationChoices cells U equations arg) cells)
+    (recursiveEquations T U (fun f => equations) ltac2:(ltac1:(fix_equations)))
     (fun f => rest))
   (in custom do_statement at level 200, f ident, T constr at level 98, U constr at level 200,
    equations custom do_equations at level 1, rest custom do_statements at level 200, only parsing).
@@ -181,7 +184,7 @@ Notation "'let' 'rec' f ( x : T ) : U := a , g ( y : V ) : W := b ; rest" :=
    a constr at level 200, b constr at level 200, rest custom do_statements at level 200, only parsing).
 
 Notation "'return' ; tail" :=
-  (ltac2:(Blocks.elaborate_return (fun () => exact (fun _ => tt))))
+  (ltac2:(Blocks.elaborate_empty_return ()))
   (in custom do_statement at level 200, tail custom do_statements at level 200, only parsing).
 
 Declare Custom Entry do_nested_statement.

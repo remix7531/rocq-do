@@ -1,0 +1,43 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+Require Import Do.
+
+Abbreviation none := None.
+
+Definition returns (supply : nat -> option nat) (exitBefore exitInLoop : bool) : option (option nat) :=
+@BODY@
+.
+
+Example return_before_bind : returns (fun _ => None) true false = Some None.
+Proof. reflexivity. Qed.
+Example return_in_loop : returns (@Some nat) false true = Some None.
+Proof. reflexivity. Qed.
+Example return_after_bind : returns (@Some nat) false false = Some None.
+Proof. reflexivity. Qed.
+Example failed_bind : returns (fun _ => None) false false = None.
+Proof. reflexivity. Qed.
+
+Example pure_with_independent_action :
+  (do { let value := (do { let n <- Some 2; return n; } : option nat); return value; }
+    : option nat) = Some 2.
+Proof. reflexivity. Qed.
+
+Example pure_optional_result : (Id.run do { return None; } : option (option nat)) = None.
+Proof. reflexivity. Qed.
+
+Example nested_pure_return_inference :
+  (do { let value := (do { return Some 2; }); return value; } : option nat) = Some 2.
+Proof. reflexivity. Qed.
+
+Example standalone_monadic_return : ((return 2) : option nat) = Some 2.
+Proof. reflexivity. Qed.
+
+Example annotated_monadic_return :
+  (do { return (None : option nat); } : option (option nat)) = Some None.
+Proof. reflexivity. Qed.
+
+Fail Definition unresolved_return : option nat := do {
+  let _value <- Some 1;
+  return (_ : nat);
+}.

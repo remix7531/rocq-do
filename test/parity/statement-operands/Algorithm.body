@@ -5,8 +5,19 @@ do {
   if positive (<- fetch 4) then {
     record (<- fetch total);
   };
+  if passed : positive (<- fetch 5) then {
+    record (checkedPositive passed);
+  };
+  if room : inBudget (total + (<- fetch 6)) then {
+    total := total + 1;
+    record (snapshot room);
+  };
   for i in [:(<- fetch 1)] do {
     total := total + i;
+  };
+  for present : i in (pairList total (<- fetch 7)) do {
+    total := total + i;
+    record (checkedItem i present);
   };
   let last <- fetch (<- fetch total);
   return ((<- fetch last), (<- fetch (<- fetch (last + 1))));

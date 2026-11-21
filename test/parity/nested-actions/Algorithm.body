@@ -1,0 +1,7 @@
+Id.run do {
+  let answer := (do { return f (<- action); } : Optional (Optional Count));
+  let observed := (do {
+    return ((<- later), (do { return (<- action); } : Optional Count));
+  } : Observation);
+  return (answer, observed);
+}

@@ -5,11 +5,11 @@ abbrev Count := Nat
 open Nat (zero succ casesOn)
 def excess (n : Nat) := if 4 < n then some (n - 4) else none
 
-def score (input : Option Count) : Count :=
+def score (arg cells : Count) (input : Option Count) : Count :=
 @BODY@
 
-#guard score none == 90
-#guard score (some 0) == 22
-#guard score (some 1) == 20
-#guard score (some 4) == 30
-#guard score (some 5) == 91
+#guard score 5 7 none == 90
+#guard score 5 7 (some 0) == 38
+#guard score 5 7 (some 1) == 27
+#guard score 5 7 (some 4) == 46
+#guard score 5 7 (some 5) == 91

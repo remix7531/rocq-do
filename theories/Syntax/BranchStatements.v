@@ -34,11 +34,18 @@ Notation "e 'then' '{' yes '}' no" :=
   (in custom do_condition at level 200, e constr at level 99,
    yes custom do_statements at level 200, no custom do_else at level 1, only parsing).
 
+Local Ltac2 elaborate_named_condition operand :=
+  NestedActions.elaborate_operand_plan (fun flags expected =>
+    Control.plus (fun () =>
+      let flag := Constr.Pretype.pretype flags
+        (Constr.Pretype.expected_oftype constr:(bool)) operand in
+      constr:($flag = true))
+    (fun _ => Constr.Pretype.pretype flags expected operand)).
+
 Notation "h : e 'then' '{' yes '}' no" :=
-  (namedCondition (ltac2:(StatementOperands.with_frame (fun () =>
-    first [ exact ($preterm:e = true) | exact ($preterm:e : Prop) ])))
-    ltac2:(intro; first [ apply Bool.bool_dec | apply propositionDecision; typeclasses_eauto ])
-    (fun _ h => yes) (fun _ h => no))
+  (namedConditionWithOperand (ltac2:(elaborate_named_condition e))
+    ltac2:(intros; first [ apply Bool.bool_dec | apply propositionDecision; typeclasses_eauto ])
+    (fun _ _ h => yes) (fun _ _ h => no))
   (in custom do_condition at level 200, h constr at level 99 as name, e constr at level 200,
    yes custom do_statements at level 200, no custom do_else at level 1, only parsing).
 

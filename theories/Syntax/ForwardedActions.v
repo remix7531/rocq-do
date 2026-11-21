@@ -68,6 +68,7 @@ Local Ltac2 rec active_wrapper hypotheses :=
   | (name, definition, ty) :: earlier =>
       lazy_match! ty with
       | BlockExecution.BlockStart => Control.zero Match_failure
+      | BlockExecution.MonadicStart => Control.zero Match_failure
       | BlockExecution.ForwardScope _ _ _ =>
           match definition with
           | None => Control.hyp name

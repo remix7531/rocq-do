@@ -12,6 +12,7 @@ Local Ltac2 rec block_addresses hypotheses addresses :=
       let (_, _, ty) := hypothesis in
       lazy_match! ty with
       | BlockExecution.BlockStart => addresses
+      | BlockExecution.MonadicStart => addresses
       | LocalState.Writable ?cell =>
           match Constr.Unsafe.kind cell with
           | Constr.Unsafe.Var name => block_addresses earlier (name :: addresses)
@@ -20,6 +21,22 @@ Local Ltac2 rec block_addresses hypotheses addresses :=
       | _ => block_addresses earlier addresses
       end
   end.
+
+Local Ltac2 rec monadic_scope hypotheses :=
+  match hypotheses with
+  | [] => Control.throw (Invalid_argument (Some (Message.of_string "Missing do block scope.")))
+  | (_, _, ty) :: earlier =>
+      lazy_match! ty with
+      | BlockExecution.BlockStart => false
+      | BlockExecution.MonadicStart => true
+      | _ => monadic_scope earlier
+      end
+  end.
+
+Ltac2 monadic_block () := monadic_scope (List.rev (Control.hyps ())).
+
+Ltac2 require_monadic () :=
+  if monadic_block () then () else Control.zero Match_failure.
 
 (* Keep the address under a fresh name and give the source name to its loaded value. *)
 Local Ltac2 read_local frame name :=

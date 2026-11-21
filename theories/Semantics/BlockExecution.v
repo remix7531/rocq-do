@@ -45,8 +45,18 @@ Arguments forwardApplication {place State Result} & application.
 (* Operand elaboration reads only addresses introduced inside this block. *)
 Inductive BlockStart := blockStart.
 
+Inductive MonadicStart := monadicStart.
+
 Definition run {Result} (body : BlockStart -> Command Returning unit Result) : Result :=
   execute (body blockStart) tt tt.
+
+Definition runWith {Result Output} (start : (BlockStart -> Command Returning unit Result) -> Output)
+    (body : BlockStart -> Command Returning unit Result) : Output :=
+  start body.
+
+Definition runMonadic {Result Output} (start : (BlockStart -> Command Returning unit Result) -> Output)
+    (body : MonadicStart -> Command Returning unit Result) : Output :=
+  start (fun _ => body monadicStart).
 
 Definition finish {Jump State Result} : Command (Body Jump) State Result :=
   command (fun cells target => target None cells).
@@ -104,6 +114,8 @@ Definition followBranch {place State Result} (rest : Command place State Result)
 (* Resolve the surrounding state and result type before elaborating operands.
    This lets an operand use the current cells and the expected Gallina type. *)
 Arguments run {Result} & body.
+Arguments runWith {Result Output} & start body.
+Arguments runMonadic {Result Output} & start body.
 Arguments give {place State Result} & value.
 Arguments pureLet {place State Value Result} & value rest.
 Arguments allocate {place State Value Result} & initial body.

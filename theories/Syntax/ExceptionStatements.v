@@ -4,6 +4,7 @@
 From Do.Semantics Require Import BranchSelection.
 From Do.Syntax Require Import StatementOperands Blocks BranchStatements.
 From Do.Semantics Require Export (hints) ExceptionHandling.
+From Ltac2 Require Import Ltac2.
 
 Declare Custom Entry do_try_clauses.
 
@@ -40,6 +41,7 @@ Notation "" := ExceptionHandling.tryWhole (in custom do_try_tail at level 0, onl
 Notation "rest" := (ExceptionHandling.tryThen rest)
   (in custom do_try_tail at level 0, rest custom do_statement at level 200, only parsing).
 
-Notation "'try' '{' body '}' clauses ; tail" := (tail body clauses)
+Notation "'try' '{' body '}' clauses ; tail" :=
+  (tail ltac2:(StatementOperands.require_monadic (); exact $preterm:body) clauses)
   (in custom do_statement at level 200, body custom do_statements at level 200,
    clauses custom do_try_clauses at level 1, tail custom do_try_tail at level 0, only parsing).

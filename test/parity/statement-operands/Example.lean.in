@@ -3,6 +3,11 @@
 
 abbrev Logged := ExceptT Nat (StateM (List Nat))
 def positive (n : Nat) : Bool := 0 < n
+def checkedPositive {flag : Bool} (_ : flag = true) : Nat := if flag then 1 else 0
+abbrev inBudget (n : Nat) := n < 17
+def snapshot {n : Nat} (_ : inBudget n) := n
+def pairList (first second : Nat) := [first, second]
+def checkedItem (i : Nat) {first second : Nat} (_ : Membership.mem (pairList first second) i) := first
 def fetchAt (failAt n : Nat) : Logged Nat := do
   modify (fun log => log ++ [n])
   if n == failAt then throw n
@@ -14,8 +19,11 @@ def run (fetch : Nat -> Logged Nat) : Logged (Prod Nat Nat) :=
 
 deriving instance BEq for Except
 def observe (failAt : Nat) := Id.run (((run (fetchAt failAt)).run).run [])
-#guard observe 0 == (.ok (13, 15), [1, 2, 3, 4, 9, 110, 1, 10, 11, 12, 13, 14])
+#guard observe 0 == (.ok (33, 35), [1, 2, 3, 4, 9, 110, 5, 101, 6, 116, 1, 7, 111, 111, 30, 31, 32, 33, 34])
 #guard observe 9 == (.error 9, [1, 2, 3, 4, 9])
-#guard observe 10 == (.error 10, [1, 2, 3, 4, 9, 110, 1, 10])
-#guard observe 12 == (.error 12, [1, 2, 3, 4, 9, 110, 1, 10, 11, 12])
-#guard observe 13 == (.error 13, [1, 2, 3, 4, 9, 110, 1, 10, 11, 12, 13])
+#guard observe 5 == (.error 5, [1, 2, 3, 4, 9, 110, 5])
+#guard observe 6 == (.error 6, [1, 2, 3, 4, 9, 110, 5, 101, 6])
+#guard observe 7 == (.error 7, [1, 2, 3, 4, 9, 110, 5, 101, 6, 116, 1, 7])
+#guard observe 30 == (.error 30, [1, 2, 3, 4, 9, 110, 5, 101, 6, 116, 1, 7, 111, 111, 30])
+#guard observe 32 == (.error 32, [1, 2, 3, 4, 9, 110, 5, 101, 6, 116, 1, 7, 111, 111, 30, 31, 32])
+#guard observe 33 == (.error 33, [1, 2, 3, 4, 9, 110, 5, 101, 6, 116, 1, 7, 111, 111, 30, 31, 32, 33])

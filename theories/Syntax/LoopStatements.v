@@ -4,6 +4,7 @@
 From Do.Syntax Require Import Blocks StatementOperands.
 From Do.Semantics Require FiniteIteration.
 From Stdlib Require Import List PeanoNat.
+From Ltac2 Require Import Ltac2.
 
 (* Collection expressions are evaluated once, before the first iteration.
    Natural number scopes on range endpoints are independent of the caller's
@@ -42,7 +43,10 @@ Notation "i 'in' xs , j 'in' ys body" :=
    ys custom do_collection at level 0, body custom do_body at level 0, only parsing).
 
 Notation "h : i 'in' xs body" :=
-  (fun rest => FiniteIteration.forMembers (readOperand xs) (fun _ i h => body) rest)
+  (fun rest => FiniteIteration.forMembersWithOperand
+    ltac2:(NestedActions.elaborate_operand_plan (fun flags expected =>
+      Constr.Pretype.pretype flags expected xs))
+    (fun _ _ i h => body) rest)
   (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
    body custom do_body at level 0, only parsing).
 

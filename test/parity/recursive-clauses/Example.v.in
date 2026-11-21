@@ -12,15 +12,15 @@ Definition casesOn (n initial : nat) (step : nat -> nat) :=
   match n with O => initial | S k => step k end.
 Definition excess (n : nat) := if Nat.ltb 4 n then Some (n - 4) else None.
 
-Definition score (input : option Count) : Count :=
+Definition score (arg cells : Count) (input : option Count) : Count :=
 @BODY@
 .
 
-Example missing : score None = 90 := eq_refl.
-Example base : score (some 0) = 22 := eq_refl.
-Example odd_step : score (some 1) = 20 := eq_refl.
-Example even_step : score (some 4) = 30 := eq_refl.
-Example beyond_limit : score (some 5) = 91 := eq_refl.
+Example missing : score 5 7 None = 90 := eq_refl.
+Example base : score 5 7 (some 0) = 38 := eq_refl.
+Example odd_step : score 5 7 (some 1) = 27 := eq_refl.
+Example even_step : score 5 7 (some 4) = 46 := eq_refl.
+Example beyond_limit : score 5 7 (some 5) = 91 := eq_refl.
 
 Definition wrap (n : nat) := Some (S n).
 Fail Definition invalid_pattern : nat := do {

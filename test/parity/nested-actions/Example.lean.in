@@ -1,0 +1,15 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Count := Nat
+abbrev Optional := Option
+abbrev Observation := Option (Prod Nat (Option Nat))
+
+def nested (f : Count -> Optional Count) (action later : Optional Count) :
+    Prod (Optional (Optional Count)) Observation :=
+@BODY@
+
+#guard nested (fun _ => none) (some 2) (some 7) == (some none, some (7, some 2))
+#guard nested some (some 2) (some 7) == (some (some 2), some (7, some 2))
+#guard nested some none (some 7) == (none, some (7, none))
+#guard nested some (some 2) none == (some (some 2), none)

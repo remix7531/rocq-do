@@ -2,6 +2,7 @@
    SPDX-License-Identifier: MIT *)
 
 From Do.Semantics Require Import BlockExecution.
+From Do.Semantics Require Import ActionSequencing.
 From Stdlib.Classes Require Import DecidableClass.
 
 Definition wholeBranch {place State Result} (body : BlockExecution.Command place State Result) := body.
@@ -13,14 +14,23 @@ Definition propositionDecision (P : Prop) {decision : Decidable P} : {P} + {~ P}
   | false => fun proof => right (@Decidable_complete_alt P decision proof)
   end eq_refl.
 
+Definition namedConditionWithOperand {place State Result} (operand : State -> OperandPlan Result Prop)
+    (decision : forall cells values,
+      {operandValue (operand cells) values} + {~ operandValue (operand cells) values})
+    (yes : forall cells values, operandValue (operand cells) values -> Command place State Result)
+    (no : forall cells values, ~ operandValue (operand cells) values -> Command place State Result) :=
+  command (fun cells target => runOperand (operand cells) (fun values => match decision cells values with
+    | left proof => execute (yes cells values proof) cells target
+    | right proof => execute (no cells values proof) cells target
+    end)).
+Arguments namedConditionWithOperand {place State Result} & operand decision yes no.
+
 Definition namedCondition {place State Result} (P : State -> Prop)
     (decision : forall cells, {P cells} + {~ P cells})
-    (yes : forall cells, P cells -> BlockExecution.Command place State Result)
-    (no : forall cells, ~ P cells -> BlockExecution.Command place State Result) :=
-  BlockExecution.command (fun cells => match decision cells with
-    | left proof => BlockExecution.execute (yes cells proof) cells
-    | right proof => BlockExecution.execute (no cells proof) cells
-    end).
+    (yes : forall cells, P cells -> Command place State Result)
+    (no : forall cells, ~ P cells -> Command place State Result) :=
+  namedConditionWithOperand (fun cells => pureOperand (P cells))
+    (fun cells _ => decision cells) (fun cells _ => yes cells) (fun cells _ => no cells).
 Arguments namedCondition {place State Result} & P decision yes no.
 
 Module MatchCases.

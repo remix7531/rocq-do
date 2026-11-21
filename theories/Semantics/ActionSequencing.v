@@ -21,6 +21,29 @@ Definition withBinding {place State Value Result}
   binding rest.
 Arguments withBinding {place State Value Result} & binding rest.
 
+(* Proof-bearing statements need the operand's expression instantiated with
+   the action results, so the witness retains the expression's structure. *)
+Record OperandPlan (Result Value : Type) := {
+  OperandBindings : Type;
+  operandValue : OperandBindings -> Value;
+  runOperand : (OperandBindings -> Result) -> Result
+}.
+Arguments OperandBindings {Result Value} _.
+Arguments operandValue {Result Value} _ _.
+Arguments runOperand {Result Value} _ _.
+
+Definition pureOperand {Result Value} (value : Value) : OperandPlan Result Value :=
+  {| OperandBindings := unit;
+     operandValue := fun _ => value;
+     runOperand := fun next => next tt |}.
+
+Definition bindOperand {M} {operations : Monad M} {Result Value A}
+    (action : M A) (rest : A -> OperandPlan (M Result) Value) : OperandPlan (M Result) Value :=
+  {| OperandBindings := {value : A & OperandBindings (rest value)};
+     operandValue := fun values => operandValue (rest (projT1 values)) (projT2 values);
+     runOperand := fun next => bind action (fun value =>
+       runOperand (rest value) (fun values => next (existT _ value values))) |}.
+
 (* The address fixes the operand type before polymorphic values such as nil
    are elaborated. The binding may evaluate nested actions before the write. *)
 Definition assignWith {place Tail Value State Result}

@@ -1,0 +1,25 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+Require Import Do.
+
+Abbreviation Count := nat.
+Abbreviation Optional := option.
+Abbreviation Observation := (option (nat * option nat)).
+
+Definition nested (f : Count -> Optional Count) (action later : Optional Count) :
+    prod (Optional (Optional Count)) Observation :=
+@BODY@
+.
+
+Example returns_none : nested (fun _ => None) (Some 2) (Some 7) =
+  (Some None, Some (7, Some 2)) := eq_refl.
+Example returns_some : nested (@Some nat) (Some 2) (Some 7) =
+  (Some (Some 2), Some (7, Some 2)) := eq_refl.
+Example inner_failure : nested (@Some nat) None (Some 7) = (None, Some (7, None)) := eq_refl.
+Example later_failure : nested (@Some nat) (Some 2) None = (Some (Some 2), None) := eq_refl.
+
+Fail Definition unresolved_argument (action : option nat) : option nat := Id.run do {
+  let answer := (do { return ((<- action) + _); } : option nat);
+  return answer;
+}.

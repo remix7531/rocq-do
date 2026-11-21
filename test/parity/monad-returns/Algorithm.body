@@ -1,0 +1,8 @@
+do {
+  if exitBefore then { return none; };
+  let _value <- supply 1;
+  for _ in [0:1] do {
+    if exitInLoop then { return none; };
+  };
+  return none;
+}

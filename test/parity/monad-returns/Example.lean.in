@@ -1,0 +1,10 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def returns (supply : Nat -> Option Nat) (exitBefore exitInLoop : Bool) : Option (Option Nat) :=
+@BODY@
+
+#guard returns (fun _ => none) true false == some none
+#guard returns some false true == some none
+#guard returns some false false == some none
+#guard returns (fun _ => none) false false == none

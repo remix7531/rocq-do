@@ -3,6 +3,7 @@
 
 From Stdlib Require Import List PeanoNat.
 From Do.Semantics Require Import BlockExecution.
+From Do.Semantics Require Import ActionSequencing.
 
 (* The tail and the code after the loop are separate continuations. Break picks
    the latter immediately. Return can discard both, including in nested loops. *)
@@ -58,12 +59,22 @@ Local Fixpoint members {A} (whole remaining : list A) :
         (members whole tail (fun y proof => included y (or_intror proof)))
   end.
 
+Definition forMembersWithOperand {place State Result A} (operand : State -> OperandPlan Result (list A))
+    (body : forall initial values x,
+      In x (operandValue (operand initial) values) -> Command Iterating State Result)
+    (rest : Command place State Result) : Command place State Result :=
+  command (fun initial target =>
+    let plan := operand initial in
+    runOperand plan (fun values =>
+      let xs := operandValue plan values in
+      let items := members xs xs (incl_refl xs) in
+      execute (forEach (fun _ => items)
+        (fun item => body initial values (proj1_sig item) (proj2_sig item)) rest) initial target)).
+Arguments forMembersWithOperand {place State Result A} & operand body rest.
+
 Definition forMembers {place State Result A} (values : State -> list A)
     (body : forall initial x, In x (values initial) -> Command Iterating State Result)
     (rest : Command place State Result) : Command place State Result :=
-  command (fun initial target =>
-    let xs := values initial in
-    let items := members xs xs (incl_refl xs) in
-    execute (forEach (fun _ => items)
-      (fun item => body initial (proj1_sig item) (proj2_sig item)) rest) initial target).
+  forMembersWithOperand (fun initial => pureOperand (values initial))
+    (fun initial _ => body initial) rest.
 Arguments forMembers {place State Result A} & values body rest.

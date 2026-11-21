@@ -1,8 +1,9 @@
 Id.run do {
   let mut bias := 3;
+  let value := 11;
   let rec weight : Count -> Count
-    | zero => bias
-    | succ zero => bias + 2
+    | zero => bias + arg + value
+    | succ zero => bias + 2 + cells
     | succ (succ k) => weight k + 4;
   let rec even (n : Count) : Count := casesOn n bias (fun k => odd k),
     odd (n : Count) : Count := casesOn n 1 (fun k => even k);

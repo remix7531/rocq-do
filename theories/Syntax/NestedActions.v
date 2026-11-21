@@ -3,6 +3,7 @@
 
 From ExtLib.Structures Require Import Monad.
 From Ltac2 Require Import Ltac2.
+From Do.Semantics Require ActionSequencing.
 From Do.Syntax Require StatementOperands.
 
 (* An action in a pure expression has no value before bind runs. The empty
@@ -10,7 +11,30 @@ From Do.Syntax Require StatementOperands.
 Definition pending {M : Type -> Type} {A} (_ : M A) (hole : Empty_set) : A :=
   match hole with end.
 
-Notation "( <- action )" := (pending action _) (at level 0, only parsing).
+Record OperandScope := { actionHole : Empty_set }.
+
+Local Ltac2 rec action_hole hypotheses :=
+  match hypotheses with
+  | [] => Control.zero Match_failure
+  | (name, _, ty) :: earlier =>
+      lazy_match! ty with
+      | OperandScope => let scope := Control.hyp name in constr:(actionHole $scope)
+      | BlockExecution.BlockStart => Control.zero Match_failure
+      | BlockExecution.MonadicStart => Control.zero Match_failure
+      | _ => action_hole earlier
+      end
+  end.
+
+Notation "( <- action )" :=
+  (pending action ltac2:(let hole := action_hole (List.rev (Control.hyps ())) in exact $hole))
+  (at level 0, only parsing).
+
+(* A nested block owns its action markers. Supply their holes locally during
+   pretyping and require that lowering removes every reference to the scope. *)
+Local Ltac2 with_action_scope lower :=
+  let name := Fresh.in_goal @operandScope in
+  let body := Constr.in_context name constr:(OperandScope) lower in
+  lazy_match! body with (fun _ : OperandScope => ?ready) => exact $ready end.
 
 Local Ltac2 rec check_eager term :=
   lazy_match! term with
@@ -32,34 +56,61 @@ Local Ltac2 rec check_eager term :=
 
 (* Subterm search visits application arguments in order. Elaborate an action's
    own arguments before binding its result and resuming the enclosing call. *)
-Local Ltac2 rec bind_actions monad term finish :=
+Local Ltac2 rec lift_actions bind_action lift term finish :=
   lazy_match! term with
   | context surrounding [@pending _ ?ty ?action _] =>
-      bind_actions monad action (fun ready =>
+      lift_actions bind_action bind_action action (fun ready =>
         let name := Fresh.in_goal @result in
         let continuation := Constr.in_context name ty (fun () =>
           let remaining := Pattern.instantiate surrounding (Control.hyp name) in
-          let result := bind_actions monad remaining finish in exact $result) in
-        constr:(@bind $monad _ _ _ $ready $continuation))
+          let result := lift_actions bind_action lift remaining finish in exact $result) in
+        lift ready continuation)
   | _ => finish term
   end.
+
+Local Ltac2 bind_action monad action next := constr:(@bind $monad _ _ _ $action $next).
 
 Ltac2 elaborate_nested operand action := StatementOperands.with_frame (fun () =>
   lazy_match! goal with
   | [ |- ?monad ?result ] =>
-      let flags := Constr.Pretype.Flags.set_allow_evars true Constr.Pretype.Flags.constr_flags in
       let expected := if action then Control.goal () else result in
-      let term := Constr.Pretype.pretype flags (Constr.Pretype.expected_oftype expected) operand in
-      lazy_match! term with
-      | context [@pending _ _ _ _] =>
-          check_eager term;
-          let ready := bind_actions monad term (fun value =>
-            if action then value else constr:(@ret $monad _ _ $value)) in
-          exact $ready
-      end
+      with_action_scope (fun () =>
+        let term := Constr.Pretype.pretype Constr.Pretype.Flags.constr_flags
+          (Constr.Pretype.expected_oftype expected) operand in
+        lazy_match! term with
+        | context [@pending _ _ _ _] =>
+            StatementOperands.require_monadic ();
+            check_eager term;
+            let bind := bind_action monad in
+            let ready := lift_actions bind bind term (fun value =>
+              if action then value else constr:(@ret $monad _ _ $value)) in
+            exact $ready
+        end)
   end).
 
 Ltac2 elaborate_operand operand := elaborate_nested operand false.
 
 Ltac2 elaborate_action operand :=
   first [ StatementOperands.elaborate_operand operand | elaborate_nested operand true ].
+
+Ltac2 elaborate_operand_plan elaborate := StatementOperands.with_frame (fun () =>
+  lazy_match! goal with
+  | [ |- ActionSequencing.OperandPlan ?result ?value ] =>
+      with_action_scope (fun () =>
+        let operand := elaborate Constr.Pretype.Flags.constr_flags
+          (Constr.Pretype.expected_oftype value) in
+        let pure value := constr:(@ActionSequencing.pureOperand $result _ $value) in
+        let lowered := lazy_match! operand with
+        | context [@pending _ _ _ _] =>
+            StatementOperands.require_monadic ();
+            check_eager operand;
+            lazy_match! result with
+            | ?monad ?result_value =>
+                lift_actions (bind_action monad) (fun action next =>
+                  constr:(@ActionSequencing.bindOperand $monad _ $result_value _ _ $action $next))
+                  operand pure
+            end
+        | _ => pure operand
+        end in
+        exact $lowered)
+  end).

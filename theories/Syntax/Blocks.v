@@ -31,7 +31,16 @@ Notation "'withOperand' e k" := (ActionSequencing.withBinding (bindingFor e) k)
    the braces keep Rocq from treating them as a notation metavariable wrapper. *)
 Notation "" := BlockExecution.run (in custom do_start at level 0, only parsing).
 
-Notation "'do' '{' start body '}'" := (start (fun _ : BlockExecution.BlockStart => body))
+(* An effect selects monadic returns for the whole block, including branches
+   before that effect. A pure block can itself return a value of monadic type. *)
+Ltac2 elaborate_block start body :=
+  Control.plus
+    (fun () => exact (BlockExecution.runWith $preterm:start
+      (fun _ : BlockExecution.BlockStart => $preterm:body)))
+    (fun _ => exact (BlockExecution.runMonadic $preterm:start
+      (fun _ : BlockExecution.MonadicStart => $preterm:body))).
+
+Notation "'do' '{' start body '}'" := (ltac2:(elaborate_block start body))
   (at level 0, start custom do_start at level 0, body custom do_statements at level 200,
    only parsing).
 
@@ -43,14 +52,17 @@ Notation "body" := body
 
 (* The expected result supplies the element type of polymorphic values such as
    None or nil. Without an expected result, the operand determines a pure type. *)
-Ltac2 rec elaborate_return operand :=
+Local Ltac2 rec elaborate_return_with operand nested :=
   let ordinary () :=
-    Control.plus (fun () => apply BlockExecution.give; operand ())
-      (fun _ => apply ActionSequencing.monadicGive; operand ()) in
+    if StatementOperands.monadic_block () then
+      Control.plus
+        (fun () => apply BlockExecution.give; nested ())
+        (fun _ => apply ActionSequencing.monadicGive; operand ())
+    else (apply BlockExecution.give; operand ()) in
   lazy_match! goal with
   | [ |- BlockExecution.Command _ _ (_ ?element) ] =>
       lazy_match! (Std.eval_hnf element) with
-      | ExceptionHandling.Deferred _ => apply ExceptionHandling.returnFromTry; elaborate_return operand
+      | ExceptionHandling.Deferred _ => apply ExceptionHandling.returnFromTry; elaborate_return_with operand nested
       | ExceptionHandling.CleanupExit =>
           Control.throw (Invalid_argument (Some (Message.of_string
             "A finally block cannot return from the enclosing do block.")))
@@ -59,8 +71,17 @@ Ltac2 rec elaborate_return operand :=
   | [ |- _ ] => ordinary ()
   end.
 
-Notation "'return' e ; tail" := (ltac2:(elaborate_return (fun () =>
-  first [ StatementOperands.elaborate_operand e | NestedActions.elaborate_operand e ])))
+Ltac2 elaborate_return operand :=
+  elaborate_return_with operand (fun () => Control.zero Match_failure).
+
+Ltac2 elaborate_return_operand operand :=
+  elaborate_return_with (fun () => StatementOperands.elaborate_operand operand)
+    (fun () => NestedActions.elaborate_operand operand).
+
+Ltac2 elaborate_empty_return () :=
+  elaborate_return (fun () => exact (fun _ => tt)).
+
+Notation "'return' e ; tail" := (ltac2:(elaborate_return_operand e))
   (in custom do_statement at level 200, e constr at level 200,
    tail custom do_statements at level 200, only parsing).
 

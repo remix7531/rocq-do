@@ -9,7 +9,8 @@ Declare Custom Entry do_action_tail.
 
 Declare Custom Entry do_action_operand.
 
-Notation "e" := (ltac2:(NestedActions.elaborate_action e))
+Notation "e" :=
+  (ltac2:(StatementOperands.require_monadic (); NestedActions.elaborate_action e))
   (in custom do_action_operand at level 0, e constr at level 200, only parsing).
 
 (* Lean forwards an unparenthesized nested action's return to the caller. *)
@@ -38,8 +39,9 @@ Notation "" := ActionSequencing.actionWhole (in custom do_action_tail at level 0
 Notation "rest" := (ActionSequencing.actionThen rest)
   (in custom do_action_tail at level 0, rest custom do_statement at level 200, only parsing).
 
-Notation "e ; after" := (after (ltac2:(Control.plus
-  (fun () => apply ActionSequencing.ordinary; NestedActions.elaborate_action e)
-  (fun _ => apply ActionSequencing.forwarded; apply BlockExecution.forwardApplication; ForwardedActions.elaborate_wrapper e))))
+Notation "e ; after" := (after (ltac2:(StatementOperands.require_monadic ();
+  Control.plus
+    (fun () => apply ActionSequencing.ordinary; NestedActions.elaborate_action e)
+    (fun _ => apply ActionSequencing.forwarded; apply BlockExecution.forwardApplication; ForwardedActions.elaborate_wrapper e))))
   (in custom do_statement at level 200, e constr at level 200,
    after custom do_action_tail at level 0, only parsing).

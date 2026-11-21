@@ -1,0 +1,8 @@
+; SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+; SPDX-License-Identifier: MIT
+
+(include ../fixture.inc)
+
+(rocq.theory
+ (name MonadicReturnsParity)
+ (theories Do Stdlib ExtLib))
