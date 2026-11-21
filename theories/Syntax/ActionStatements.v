@@ -102,9 +102,9 @@ Notation "rest" := (ltac2:(lazy_match! goal with
 Local Ltac2 statement_action operand :=
   StatementOperands.require_monadic ();
   first [ apply ActionSequencing.ordinary; NestedActions.elaborate_action operand
-        | apply ActionSequencing.forwarded; ForwardedActions.elaborate_wrapper operand
         | apply ActionSequencing.forwarded; apply ActionSequencing.initializedTerminal;
-          NestedActions.elaborate_initializer operand ].
+          NestedActions.elaborate_initializer operand
+        | apply ActionSequencing.forwarded; ForwardedActions.elaborate_wrapper operand ].
 
 Local Ltac2 elaborate_statement operand after :=
   let target := Control.goal () in

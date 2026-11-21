@@ -5,9 +5,10 @@
 set -eu
 sources=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 installed=$(CDPATH= cd -- "${1:?expected the installed user-contrib directory}" && pwd)
-test -s "$installed/Do/Notation.glob"
+test -r "$installed/Do/Notation.v"
+grep -Fxq 'FDo.Notation' "$installed/Do/Notation.glob"
 test ! -e "$installed/Do.vo"
-work=$(mktemp -d /tmp/rocq-do-consumer.XXXXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/rocq-do-consumer.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/plain" "$work/dune"
 cp "$sources/Consumer.v" "$work/plain/"

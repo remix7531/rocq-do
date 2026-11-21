@@ -44,5 +44,5 @@ Definition firstWitness (bound : nat) : nat := Id.run do {
 }.
 
 Set Extraction Output Directory ".".
-Extraction "algorithms.ml" sumTo listSum readLE poly1305 tagBytes sharedInitializer
+Extraction "algorithms.ml" sumTo listSum readLE poly1305 rfc_key tagBytes sharedInitializer
   firstInRange firstStepped shortZip firstWitness.

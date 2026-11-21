@@ -32,7 +32,8 @@ Local Ltac2 rec check_independent variable term :=
 Local Ltac2 rec check_callback scope abstract argument :=
   match Constr.Unsafe.kind argument with
   | Constr.Unsafe.Lambda binder body =>
-      check_independent abstract (Constr.Binder.type binder);
+      Control.plus (fun () => check_independent abstract (Constr.Binder.type binder))
+        (fun _ => Control.throw_invalid_argument "A do<- callback parameter cannot depend on the wrapper result type.");
       check_callback scope abstract body
   | _ =>
       lazy_match! argument with
@@ -57,14 +58,21 @@ Local Ltac2 rec last_callback scope abstract arguments index :=
   else (check_callback scope abstract argument; index).
 
 Local Ltac2 validate_wrapper scope abstract application :=
+  lazy_match! application with
+  | context [@invokeCallback _ _ _ _ _ _] => ()
+  end;
   match Constr.Unsafe.kind application with
   | Constr.Unsafe.App wrapper arguments =>
-      let last := last_callback scope abstract arguments (Int.sub (Array.length arguments) 1) in
+      let last := Control.plus (fun () => last_callback scope abstract arguments (Int.sub (Array.length arguments) 1))
+        (fun _ => Control.throw_invalid_argument "The do<- callback must be the last source argument.") in
       check_independent scope wrapper;
       Array.iter (fun earlier =>
+        Control.plus (fun () => check_independent scope earlier)
+          (fun _ => Control.throw_invalid_argument "Only the last source argument may contain a do<- callback.");
         if Constr.is_evar earlier then resolve_argument earlier
-        else check_independent abstract (Constr.type earlier);
-        check_independent scope earlier) (Array.sub arguments 0 last)
+        else Control.plus (fun () => check_independent abstract (Constr.type earlier))
+          (fun _ => Control.throw_invalid_argument "An ordinary wrapper argument cannot depend on the do<- result type."))
+        (Array.sub arguments 0 last)
   | _ => Control.zero Match_failure
   end.
 
@@ -74,7 +82,7 @@ Local Ltac2 wrapper_in_frame place state result target cells close operand :=
   let (monad, real_type) := NestedActions.result_application result in
   let real_type := Std.eval_hnf real_type in
   let abstract_name := Fresh.in_goal @callbackResultType in
-  let generic := Constr.in_context abstract_name constr:(Type) (fun () =>
+  let polymorphic () := Constr.in_context abstract_name constr:(Type) (fun () =>
     let abstract := Control.hyp abstract_name in
     let scope_name := Fresh.in_goal @wrapperScope in
     let body := Constr.in_context scope_name constr:(CallbackScope $place $state $result ($monad $abstract)) (fun () =>
@@ -86,6 +94,16 @@ Local Ltac2 wrapper_in_frame place state result target cells close operand :=
       Std.resolve_tc application;
       exact $application) in
     exact $body) in
+  let generic := Control.plus polymorphic (fun original =>
+    let scope_name := Fresh.in_goal @wrapperScope in
+    let recognized := Control.plus (fun () =>
+      let _ := Constr.in_context scope_name constr:(CallbackScope $place $state $result $result) (fun () =>
+        let app := Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_no_tc
+          Constr.Pretype.expected_without_type_constraint operand in
+        lazy_match! app with context [@invokeCallback _ _ _ _ _ _] => exact tt end) in true)
+      (fun _ => false) in
+    if recognized then Control.throw_invalid_argument "A do<- wrapper must be polymorphic in the callback result."
+    else Control.zero original) in
   let scope := constr:(callbackScope (@BlockExecution.forwardScope $place $state $result $cells $target)
                         (fun value => value)) in
   let _ := constr:($generic $real_type $scope) in
@@ -109,12 +127,16 @@ Ltac2 elaborate_wrapper operand :=
       wrapper_in_frame place state result target cells close operand)
   end.
 
+Local Ltac2 missing_wrapper () :=
+  Control.zero (Invalid_argument (Some (Message.of_string
+    "A do<- callback requires a wrapping application in statement position."))).
+
 Local Ltac2 rec active_wrapper hypotheses :=
   match hypotheses with
-  | [] => Control.zero Match_failure
+  | [] => missing_wrapper ()
   | (name, definition, ty) :: earlier =>
       match StatementOperands.block_mode definition with
-      | Some _ => Control.zero Match_failure
+      | Some _ => missing_wrapper ()
       | None => lazy_match! ty with
       | CallbackScope _ _ _ _ =>
           match definition with

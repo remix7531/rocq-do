@@ -96,7 +96,7 @@ A bare or patterned catch uses `ExceptionHandling.DefaultException`. The default
 
 For indexed list writes, import `From Do Require Import ListUpdate.` in Rocq and use `open List (set)` in Lean. The shared statement is `xs := set xs i value;`. Indices start at zero. An out-of-bounds write returns the original list. [Indexed writes in both provers](test/parity/indexed-assignment/Algorithm.body)
 
-Finite range bounds and strides use Rocq `nat`, including inside a block computing on binary naturals under `N_scope`. Use an explicit conversion such as `N.to_nat` for a binary bound. The range `[first:past]` excludes `past`. The range `(first...=last)` includes `last`. A stepped range requires a positive stride. A zipped loop initializes the secondary collections in source order, then evaluates the primary collection. It stops at the shortest input. [Range fixtures](test/parity/stepped-range), [Effectful zip](test/parity/zip-order)
+Finite range bounds and strides use Rocq `nat`, including inside a block computing on binary naturals under `N_scope`. Use an explicit conversion such as `N.to_nat` for a binary bound. The range `[first:past]` excludes `past`. The range `(first...=last)` includes `last`. Use a closed positive stride in shared stepped ranges. Lean checks positivity with `by decide`. Rocq also accepts `1 + n` for a runtime `n`. A zipped loop initializes the secondary collections in source order, then evaluates the primary collection. It stops at the shortest input. [Range fixtures](test/parity/stepped-range), [Effectful zip](test/parity/zip-order)
 
 For recursion on tree height, the shared body can test `height = 0` and visit both children at `height - 1`. Rocq uses a `Decidable` instance for the named condition, a `Program Fixpoint` with measure `N.to_nat height`, and a local `descend` notation carrying the decrease proof. Lean supplies its own `descend` macro, `termination_by height` and `decreasing_by all_goals omega`. [Shared traversal](test/parity/tree-recursion/Algorithm.body), [Rocq declaration](test/parity/tree-recursion/Example.v.in), [Lean declaration](test/parity/tree-recursion/Example.lean.in)
 
@@ -116,6 +116,7 @@ For a new statement, also import `From Do.Syntax Require Import Blocks Statement
 
 ## Limitations
 
+- Rocq parsing notations can erase, copy or reorder arguments before the frontend sees their nested actions. For example, if `dup x` expands to `x + x`, `return dup (<- tick);` can run `tick` twice. Write `let n <- tick; return dup n;` to run it once. For an operator that changes argument order, bind each action in source order before using the operator.
 - Shared blocks require braces and semicolons. With Lean 4.35.0, keep a valued return and the start of its operand on one line. In the following block Lean returns unit and skips `tick`. Rocq treats the indented expression as the return operand and runs `tick`.
 
   ```

@@ -7,10 +7,11 @@ let bytes hex =
 
 let check_vector line =
   match String.split_on_char '\t' line with
-  | [key; message; tag] ->
+  | [key; message; tag] when String.length key = 64 && String.length tag = 32
+      && String.length message mod 2 = 0 ->
       if Algorithms.poly1305 (bytes key) (bytes message) <> bytes tag then
         failwith ("Poly1305 tag mismatch for key " ^ key ^ " and message " ^ message)
-  | _ -> failwith "Expected three tab-separated hex strings"
+  | _ -> failwith "Expected a 32-byte key, a whole-byte message and a 16-byte tag"
 
 let check_early_exit f expected =
   let allocated limit =
@@ -36,10 +37,17 @@ let () =
     bytes "80ff0100000000000000000000000000");
   assert (Algorithms.tagBytes (Algorithms.readLE (bytes "80ff") false) =
     bytes "80ff0000000000000000000000000000");
+  let message = List.of_seq (String.to_seq "Cryptographic Forum Research Group") in
+  assert (Algorithms.poly1305 Algorithms.rfc_key message = bytes "a8061dc1305136c6c22b8baf0c0127a9");
   check_early_exit Algorithms.firstInRange 0;
   check_early_exit Algorithms.firstStepped 0;
   check_early_exit Algorithms.shortZip 7;
   check_early_exit Algorithms.firstWitness 0;
   let input = open_in Sys.argv.(1) in
-  Fun.protect ~finally:(fun () -> close_in input) (fun () ->
-    try while true do check_vector (input_line input) done with End_of_file -> ())
+  let rec check_all count =
+    match input_line input with
+    | line -> check_vector line; check_all (count + 1)
+    | exception End_of_file -> count
+  in
+  let count = Fun.protect ~finally:(fun () -> close_in input) (fun () -> check_all 0) in
+  if count <> 66 then failwith (Printf.sprintf "Expected 66 reference vectors, read %d" count)
