@@ -1,0 +1,31 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+Require Import Do.
+From Stdlib Require Import NArith DecidableClass Program.Wf Lia.
+
+Local Open Scope N_scope.
+Abbreviation Count := N.
+
+#[local] Instance heightDecision (height : N) : Decidable (height = 0) :=
+  {| Decidable_witness := N.eqb height 0; Decidable_spec := N.eqb_eq height 0 |}.
+
+Local Notation "'descend' f i h" := (f i h ltac:(cbn in *; lia))
+  (at level 10, f ident, i at level 9, h at level 9, only parsing).
+
+Program Fixpoint node (index height : N) {measure (N.to_nat height)} : N :=
+@BODY@
+.
+
+Example leaf : node 3 0 = 3. Proof. vm_compute. reflexivity. Qed.
+Example branch : node 3 1 = 31. Proof. vm_compute. reflexivity. Qed.
+Example height_two : node 3 2 = 264. Proof. vm_compute. reflexivity. Qed.
+
+Fail Program Fixpoint nondecreasing (index height : N) {measure (N.to_nat height)} : N :=
+  Id.run do {
+    if isLeaf : height = 0 then {
+      return index;
+    } else {
+      return (descend nondecreasing index height);
+    };
+  }.

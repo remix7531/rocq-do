@@ -1,0 +1,35 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Data.Monads Require Import EitherMonad StateMonad.
+From Do Require Import ListUpdate.
+Require Import Do.
+Import ListNotations.
+
+Definition Logged := eitherT nat (state (list nat)).
+
+Definition latestByChannel (initial channels : list nat)
+    (finalChannel : Logged nat) (tag : nat -> Logged nat) : Logged (list nat) :=
+@BODY@
+.
+
+Definition request (failAt key result : nat) : Logged nat :=
+  mkEitherT (mkState (fun log => (if Nat.eqb failAt key then inl key else inr result, log ++ [key]))).
+
+Definition observe (initial channels : list nat) (finalIndex failAt : nat) :=
+  runState (unEitherT (latestByChannel initial channels (request failAt 10 finalIndex)
+    (fun sequence => request failAt 20 (100 + sequence)))) [].
+
+Example replaces_first_and_later_entries :
+  observe [0; 0; 0] [1; 2; 1] 0 0 = (inr [103; 3; 2], [10; 20]) := eq_refl.
+Example out_of_bounds_preserves_entries :
+  observe [0; 0; 0] [4; 1; 9] 3 0 = (inr [0; 2; 0], [10; 20]) := eq_refl.
+Example empty_table : observe [] [0] 0 0 = (inr [], [10; 20]) := eq_refl.
+Example index_failure_skips_value : observe [0] [0] 0 10 = (inl 10, [10]) := eq_refl.
+Example value_failure_propagates : observe [0] [0] 0 20 = (inl 20, [10; 20]) := eq_refl.
+
+Example list_module_still_available : List.length (set [true; false] 1 true) = 2 := eq_refl.
+
+Fail Definition immutable_table (initial : list nat) : list nat :=
+  do { let latest := initial; latest := set latest 0 1; return latest; }.

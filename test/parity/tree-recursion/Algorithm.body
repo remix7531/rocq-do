@@ -1,0 +1,11 @@
+Id.run do {
+  if isLeaf : height = 0 then {
+    return index;
+  } else {
+    let leftIndex := 2 * index;
+    let child (childIndex : Count) : Count := descend node childIndex (height - 1);
+    let left := child leftIndex;
+    let right := child (leftIndex + 1);
+    return (height + index + left + 3 * right);
+  };
+}

@@ -1,0 +1,27 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+open List (set)
+
+abbrev Logged := ExceptT Nat (StateM (List Nat))
+
+def latestByChannel (initial channels : List Nat)
+    (finalChannel : Logged Nat) (tag : Nat -> Logged Nat) : Logged (List Nat) :=
+@BODY@
+
+def request (failAt key result : Nat) : Logged Nat := do
+  modify (fun log => log ++ [key])
+  if key == failAt then throw key
+  return result
+
+deriving instance BEq for Except
+
+def observe (initial channels : List Nat) (finalIndex failAt : Nat) :=
+  Id.run (((latestByChannel initial channels (request failAt 10 finalIndex)
+    (fun sequence => request failAt 20 (100 + sequence))).run).run [])
+
+#guard observe [0, 0, 0] [1, 2, 1] 0 0 == (.ok [103, 3, 2], [10, 20])
+#guard observe [0, 0, 0] [4, 1, 9] 3 0 == (.ok [0, 2, 0], [10, 20])
+#guard observe [] [0] 0 0 == (.ok [], [10, 20])
+#guard observe [0] [0] 0 10 == (.error 10, [10])
+#guard observe [0] [0] 0 20 == (.error 20, [10, 20])

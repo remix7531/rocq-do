@@ -1,0 +1,10 @@
+do {
+  let mut latest := initial;
+  let mut sequence := 0;
+  for channel in channels do {
+    sequence := sequence + 1;
+    latest := set latest channel sequence;
+  };
+  latest := set latest (<- finalChannel) (<- tag sequence);
+  return latest;
+}

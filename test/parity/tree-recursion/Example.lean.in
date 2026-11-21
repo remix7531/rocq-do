@@ -1,0 +1,16 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Count := Nat
+
+local macro "descend" f:ident index:term:arg height:term:arg : term =>
+  `($f $index $height)
+
+def node (index height : Nat) : Nat :=
+@BODY@
+termination_by height
+decreasing_by all_goals omega
+
+#guard node 3 0 == 3
+#guard node 3 1 == 31
+#guard node 3 2 == 264
