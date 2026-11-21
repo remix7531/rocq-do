@@ -1,0 +1,26 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List PeanoNat DecidableClass.
+From ExtLib.Data.Monads Require Import EitherMonad StateMonad.
+From Do Require Import Notation.
+Import ListNotations.
+
+Definition Logged := eitherT nat (state (list nat)).
+Definition emit (n : nat) : Logged unit := mkEitherT (mkState (fun log => (inr tt, log ++ [n]))).
+Definition fetch (stop n : nat) : Logged nat := mkEitherT (mkState (fun log =>
+  (if Nat.eqb stop n then inl n else inr (S n), log ++ [n]))).
+Definition small (n : nat) : Prop := n < 5.
+#[local] Instance smallDecision n : Decidable (small n) :=
+  {| Decidable_witness := Nat.ltb n 5; Decidable_spec := Nat.ltb_lt n 5 |}.
+Definition witness {n} (_ : small n) := n.
+Definition items (n : nat) := [n].
+Definition memberWitness i {n} (_ : In i (items n)) := i.
+
+Definition probe (fetch : nat -> Logged nat) : Logged nat :=
+@BODY@
+.
+Definition observe stop := runState (unEitherT (probe (fetch stop))) [].
+Example success : observe 0 = (inr 9, [1; 2; 3; 4; 5; 6; 7]) := eq_refl.
+Example conditionFailure : observe 2 = (inl 2, [1; 2]) := eq_refl.
+Example collectionFailure : observe 6 = (inl 6, [1; 2; 3; 4; 5; 6]) := eq_refl.

@@ -1,0 +1,27 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Logged := ExceptT Nat (StateM (List Nat))
+def emit (n : Nat) : Logged Unit := modify (fun log => log ++ [n])
+def fetch (stop n : Nat) : Logged Nat := do
+  emit n
+  if n == stop then throw n
+  return n + 1
+abbrev small (n : Nat) := n < 5
+def witness {n} (_ : small n) := n
+def items (n : Nat) := [n]
+def memberWitness (i : Nat) {n} (_ : Membership.mem (items n) i) := i
+
+def probe (fetch : Nat -> Logged Nat) : Logged Nat :=
+@BODY@
+
+def observe (stop : Nat) := ((probe (fetch stop)).run).run []
+#guard match observe 0 with
+  | (.ok 9, [1, 2, 3, 4, 5, 6, 7]) => true
+  | _ => false
+#guard match observe 2 with
+  | (.error 2, [1, 2]) => true
+  | _ => false
+#guard match observe 6 with
+  | (.error 6, [1, 2, 3, 4, 5, 6]) => true
+  | _ => false

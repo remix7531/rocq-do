@@ -1,0 +1,9 @@
+do {
+  if h : small (<- fetch (<- fetch (<- fetch 1))) then {
+    emit (witness h);
+  };
+  for h : i in (items (<- fetch (<- fetch 5))) do {
+    emit (memberWitness i h);
+  };
+  return 9;
+}

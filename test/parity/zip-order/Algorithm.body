@@ -1,0 +1,7 @@
+do {
+    let mut total := 0;
+    for x in (<- collect 1), y in (<- collect 2) do {
+      total := total + 10 * x + y;
+    };
+    return total;
+  }

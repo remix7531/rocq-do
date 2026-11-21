@@ -31,14 +31,20 @@ Notation "'withOperand' e k" := (ActionSequencing.withBinding (bindingFor e) k)
    the braces keep Rocq from treating them as a notation metavariable wrapper. *)
 Notation "" := BlockExecution.run (in custom do_start at level 0, only parsing).
 
-(* An effect selects monadic returns for the whole block, including branches
-   before that effect. A pure block can itself return a value of monadic type. *)
 Ltac2 elaborate_block start body :=
-  Control.plus
-    (fun () => exact (BlockExecution.runWith $preterm:start
-      (fun _ : BlockExecution.BlockStart => $preterm:body)))
-    (fun _ => exact (BlockExecution.runMonadic $preterm:start
-      (fun _ : BlockExecution.MonadicStart => $preterm:body))).
+  let expected := Control.goal () in
+  match Constr.Unsafe.kind (Std.eval_hnf expected) with
+  | Constr.Unsafe.Ind _ _ => Control.throw_invalid_argument
+      "A bare do block needs a monadic result. Use Id.run do for a pure result."
+  | _ => ()
+  end;
+  exact (BlockExecution.runMonadic $preterm:start
+    (fun _ : BlockExecution.MonadicStart => $preterm:body)).
+
+Notation "'Id.run' 'do' '{' start body '}'" :=
+  (BlockExecution.runWith start (fun _ : BlockExecution.BlockStart => body))
+  (at level 0, start custom do_start at level 0, body custom do_statements at level 200,
+   only parsing).
 
 Notation "'do' '{' start body '}'" := (ltac2:(elaborate_block start body))
   (at level 0, start custom do_start at level 0, body custom do_statements at level 200,

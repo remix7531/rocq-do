@@ -1,0 +1,19 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Structures Require Import Monad.
+From ExtLib.Data.Monads Require Import StateMonad EitherMonad.
+From Do Require Import Notation.
+Import ListNotations.
+Definition Trace := state (list nat).
+Definition traceCollect (n : nat) : Trace (list nat) := mkState (fun xs => ([n], xs ++ [n])).
+Definition zipper {M} {operations : Monad M} (collect : nat -> M (list nat)) : M nat :=
+@BODY@
+.
+Example successful : runState (zipper traceCollect) [] = (12, [2; 1]) := eq_refl.
+Definition Logged := eitherT nat Trace.
+Definition reject (n : nat) : Logged (list nat) := mkEitherT (mkState (fun xs => (inl n, xs ++ [n]))).
+Example failing : runState (unEitherT (zipper reject)) [] = (inl 2, [2]) := eq_refl.
+Definition emptyCollect (n : nat) : Trace (list nat) := mkState (fun xs => ([], xs ++ [n])).
+Example empty : runState (zipper emptyCollect) [] = (0, [2; 1]) := eq_refl.

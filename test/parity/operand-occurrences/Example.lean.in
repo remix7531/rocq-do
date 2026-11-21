@@ -1,0 +1,30 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def Phantom (_ : Nat) := Nat
+def tag (n : Nat) : Phantom n := n
+def untag {n} (x : Phantom n) : Nat := x
+
+def probe {M : Type -> Type} [Monad M] (tick : M Nat) (twice : Bool) : M Nat :=
+@BODY@
+
+def tick : StateM Nat Nat := do
+  let n <- get
+  set (n + 1)
+  return n
+
+#guard Id.run ((probe tick false).run 4) == (4, 5)
+#guard Id.run ((probe tick true).run 4) == (9, 6)
+
+def once : ExceptT Nat (StateM Nat) Nat := do
+  let n <- get
+  set (n + 1)
+  if n > 0 then throw n
+  return n
+
+#guard match ((probe once false).run).run 0 with
+  | (.ok 0, 1) => true
+  | _ => false
+#guard match ((probe once true).run).run 0 with
+  | (.error 1, 2) => true
+  | _ => false

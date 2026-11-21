@@ -1,0 +1,23 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From ExtLib.Data.Monads Require Import StateMonad EitherMonad.
+From ExtLib.Structures Require Import Monad.
+From Do Require Import Notation.
+
+Definition Phantom (_ : nat) := nat.
+Definition tag (n : nat) : Phantom n := n.
+Definition untag {n} (x : Phantom n) : nat := x.
+
+Definition probe {M} {operations : Monad M} (tick : M nat) (twice : bool) : M nat :=
+@BODY@
+.
+
+Definition tick : state nat nat := mkState (fun n => (n, S n)).
+Example single : runState (probe tick false) 4 = (4, 5) := eq_refl.
+Example repeated : runState (probe tick true) 4 = (9, 6) := eq_refl.
+
+Definition once : eitherT nat (state nat) nat := mkEitherT (mkState (fun n =>
+  (match n with O => inr n | S _ => inl n end, S n))).
+Example succeedsOnce : runState (unEitherT (probe once false)) 0 = (inr 0, 1) := eq_refl.
+Example failsTwice : runState (unEitherT (probe once true)) 0 = (inl 1, 2) := eq_refl.

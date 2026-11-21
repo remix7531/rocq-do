@@ -7,4 +7,11 @@ def returns (supply : Nat -> Option Nat) (exitBefore exitInLoop : Bool) : Option
 #guard returns (fun _ => none) true false == some none
 #guard returns some false true == some none
 #guard returns some false false == some none
+
+def bareOption : Option (Option Nat) :=
+@BareOption@
+def pureOption : Option (Option Nat) :=
+@PureOption@
+#guard bareOption == some none
+#guard pureOption == none
 #guard returns (fun _ => none) false false == none

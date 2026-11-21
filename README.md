@@ -47,7 +47,7 @@ def poly1305 (key : Key) (msg : Bytes) : Bytes := Id.run do {
 **Rocq**
 
 ```coq
-Definition readLE (data : Bytes) (padded : bool) : N := do {
+Definition readLE (data : Bytes) (padded : bool) : N := Id.run do {
   let mut value := 0;
   let mut place := 1;
   for i in [0:byteCount data] do {
@@ -57,7 +57,7 @@ Definition readLE (data : Bytes) (padded : bool) : N := do {
   return if padded then value + place else value;
 }.
 
-Definition poly1305 (key : Key) (msg : Bytes) : Bytes := do {
+Definition poly1305 (key : Key) (msg : Bytes) : Bytes := Id.run do {
   let raw := keyBytes key;
   let r := clamp (readLE (take 16 raw) false);
   let s := readLE (drop 16 raw) false;

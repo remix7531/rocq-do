@@ -1,0 +1,4 @@
+do {
+  if twice then { return untag (tag (<- tick)) + untag (tag (<- tick)); };
+  return untag (tag (<- tick));
+}

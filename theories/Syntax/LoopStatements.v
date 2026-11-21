@@ -36,8 +36,11 @@ Notation "i 'in' xs body" :=
   (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
    body custom do_body at level 0, only parsing).
 
+Local Definition combineRightFirst {Left Right} (right : list Right) (left : list Left) :=
+  List.combine left right.
+
 Notation "i 'in' xs , j 'in' ys body" :=
-  (fun rest => withOperand (List.combine xs ys) (fun items => FiniteIteration.forEach (fun _ => items)
+  (fun rest => withOperand (combineRightFirst ys xs) (fun items => FiniteIteration.forEach (fun _ => items)
      (fun pair => let (i, j) := pair in body) rest))
   (in custom do_loop at level 0, i name, j name, xs custom do_collection at level 0,
    ys custom do_collection at level 0, body custom do_body at level 0, only parsing).

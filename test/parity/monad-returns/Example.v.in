@@ -19,15 +19,24 @@ Example failed_bind : returns (fun _ => None) false false = None.
 Proof. reflexivity. Qed.
 
 Example pure_with_independent_action :
-  (do { let value := (do { let n <- Some 2; return n; } : option nat); return value; }
+  (Id.run do { let value := (do { let n <- Some 2; return n; } : option nat); return value; }
     : option nat) = Some 2.
 Proof. reflexivity. Qed.
 
 Example pure_optional_result : (Id.run do { return None; } : option (option nat)) = None.
 Proof. reflexivity. Qed.
 
+Definition bareOption : option (option nat) :=
+@BareOption@
+.
+Definition pureOption : option (option nat) :=
+@PureOption@
+.
+Example bare_option_lifts : bareOption = Some None := eq_refl.
+Example pure_option_keeps_value : pureOption = None := eq_refl.
+
 Example nested_pure_return_inference :
-  (do { let value := (do { return Some 2; }); return value; } : option nat) = Some 2.
+  (Id.run do { let value := (Id.run do { return Some 2; }); return value; } : option nat) = Some 2.
 Proof. reflexivity. Qed.
 
 Example standalone_monadic_return : ((return 2) : option nat) = Some 2.

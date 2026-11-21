@@ -21,11 +21,11 @@ Definition tagBytes (value : N) : Bytes :=
 Local Open Scope N_scope.
 
 @README_BEGIN@
-Definition readLE (data : Bytes) (padded : bool) : N := do {
+Definition readLE (data : Bytes) (padded : bool) : N := Id.run do {
 @READ_LE@
 }.
 
-Definition poly1305 (key : Key) (msg : Bytes) : Bytes := do {
+Definition poly1305 (key : Key) (msg : Bytes) : Bytes := Id.run do {
 @POLY1305@
 }.
 @README_END@

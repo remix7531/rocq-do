@@ -1,0 +1,25 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Trace := StateM (List Nat)
+def traceCollect (n : Nat) : Trace (List Nat) := do
+  modify (fun s => s ++ [n])
+  return [n]
+
+def zipper {M : Type -> Type} [Monad M] (collect : Nat -> M (List Nat)) : M Nat :=
+@BODY@
+
+#guard Id.run ((zipper traceCollect).run []) == (12, [2, 1])
+
+abbrev Logged := ExceptT Nat Trace
+def reject (n : Nat) : Logged (List Nat) := do
+  modify (fun s => s ++ [n])
+  throw n
+#guard match Id.run (((zipper reject).run).run []) with
+  | (.error n, log) => n == 2 && log == [2]
+  | _ => false
+def emptyCollect (n : Nat) : Trace (List Nat) := do
+  modify (fun s => s ++ [n])
+  return []
+
+#guard Id.run ((zipper emptyCollect).run []) == (0, [2, 1])

@@ -35,17 +35,17 @@ Definition overlappingRecursive : nat :=
 Example overlapping_recursive : overlappingRecursive = 5 := eq_refl.
 
 Definition wrap (n : nat) := Some (S n).
-Fail Definition invalid_pattern : nat := do {
+Fail Definition invalid_pattern : nat := Id.run do {
   let wrap x := Some 3 | return 0;
   return x;
 }.
 
-Fail Definition missing_equation : nat := do {
+Fail Definition missing_equation : nat := Id.run do {
   let rec count : Count -> Count | succ k => k;
   return count 0;
 }.
 
-Fail Definition unguarded : nat := do {
+Fail Definition unguarded : nat := Id.run do {
   let rec count : Count -> Count | zero => 0 | succ k => count (succ k);
   return count 1;
 }.

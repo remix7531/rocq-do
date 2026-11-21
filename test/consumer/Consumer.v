@@ -4,7 +4,7 @@
 From Do Require Import Notation.
 From Do Require Import ListUpdate.
 
-Definition triangular (n : nat) : nat := do {
+Definition triangular (n : nat) : nat := Id.run do {
   let mut total := 0;
   for i in [0:n] do {
     total := total + i;
