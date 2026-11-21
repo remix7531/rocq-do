@@ -4,32 +4,45 @@
 From Do.Semantics Require BlockExecution.
 From Ltac2 Require Import Ltac2.
 
-(* Addresses from an enclosing block or Gallina parameter belong to a different store. *)
+Ltac2 block_mode definition :=
+  match definition with
+  | None => None
+  | Some value => lazy_match! value with
+    | BlockExecution.blockStart => Some false
+    | BlockExecution.monadicStart => Some true
+    | _ => None
+    end
+  end.
+
+(* Only the local definition emitted at allocation registers a source cell.
+   A Writable argument can also come from ordinary Gallina code. *)
 Local Ltac2 rec block_addresses hypotheses addresses :=
   match hypotheses with
   | [] => Control.throw (Invalid_argument (Some (Message.of_string "Missing do block scope.")))
-  | hypothesis :: earlier =>
-      let (_, _, ty) := hypothesis in
-      lazy_match! ty with
-      | BlockExecution.BlockStart => addresses
-      | BlockExecution.MonadicStart => addresses
-      | LocalState.Writable ?cell =>
-          match Constr.Unsafe.kind cell with
-          | Constr.Unsafe.Var name => block_addresses earlier (name :: addresses)
+  | (_, definition, _) :: earlier =>
+      match block_mode definition with
+      | Some _ => addresses
+      | None => match definition with
+        | Some value => lazy_match! value with
+          | @LocalState.writable _ _ ?cell =>
+            match Constr.Unsafe.kind cell with
+            | Constr.Unsafe.Var name => block_addresses earlier (name :: addresses)
+            | _ => block_addresses earlier addresses
+            end
           | _ => block_addresses earlier addresses
           end
-      | _ => block_addresses earlier addresses
+        | None => block_addresses earlier addresses
+        end
       end
   end.
 
 Local Ltac2 rec monadic_scope hypotheses :=
   match hypotheses with
   | [] => Control.throw (Invalid_argument (Some (Message.of_string "Missing do block scope.")))
-  | (_, _, ty) :: earlier =>
-      lazy_match! ty with
-      | BlockExecution.BlockStart => false
-      | BlockExecution.MonadicStart => true
-      | _ => monadic_scope earlier
+  | (_, definition, _) :: earlier =>
+      match block_mode definition with
+      | Some monadic => monadic
+      | None => monadic_scope earlier
       end
   end.
 

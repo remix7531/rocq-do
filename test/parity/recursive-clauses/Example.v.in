@@ -34,6 +34,12 @@ Definition overlappingRecursive : nat :=
 .
 Example overlapping_recursive : overlappingRecursive = 5 := eq_refl.
 
+Definition smallerArgument (input : Count) : Count :=
+@SmallerArgument@
+.
+Example smaller_exact : smallerArgument 2 = 6 := eq_refl.
+Example smaller_recursive : smallerArgument 3 = 15 := eq_refl.
+
 Definition wrap (n : nat) := Some (S n).
 Fail Definition invalid_pattern : nat := Id.run do {
   let wrap x := Some 3 | return 0;

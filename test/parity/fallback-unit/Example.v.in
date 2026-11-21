@@ -1,0 +1,16 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Data.Monads Require Import OptionMonad StateMonad.
+From ExtLib.Structures Require Import Monad.
+From Do Require Import Notation.
+Import ListNotations.
+
+Abbreviation some := Some.
+Definition failAction : option unit := None.
+Definition sample (input : option nat) : option unit :=
+@BODY@
+.
+
+Example outcomes : (sample None, sample (Some 1)) = (Some tt, None) := eq_refl.

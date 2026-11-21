@@ -9,28 +9,35 @@ Declare Custom Entry do_action_tail.
 
 Declare Custom Entry do_action_operand.
 
-Notation "e" :=
-  (ltac2:(StatementOperands.require_monadic (); NestedActions.elaborate_action e))
+Local Set Warnings "-level-0-notation-not-closed".
+
+Notation "e" := (ActionSequencing.terminal ltac2:(StatementOperands.require_monadic ();
+  NestedActions.elaborate_action e))
   (in custom do_action_operand at level 0, e constr at level 200, only parsing).
 
-(* Lean forwards an unparenthesized nested action's return to the caller. *)
-Notation "'do' '{' start body '}'" :=
-  (ltac2:(Control.throw (Invalid_argument (Some (Message.of_string
-    "Forwarding a bare do block after <- is unsupported. Parenthesize an independent action.")))))
-  (in custom do_action_operand at level 0, start custom do_start at level 0,
-   body custom do_statements at level 200, only parsing).
+Notation "'return' e" := (ltac2:(Blocks.elaborate_return_operand e))
+  (in custom do_action_operand at level 0, e constr at level 200, only parsing).
+
+Notation "'do' '{' body '}'" := body
+  (in custom do_action_operand at level 0, body custom do_statements at level 200, only parsing).
+
+Notation "'if' c 'then' yes 'else' no" :=
+  (withOperand c (fun flag : bool => if flag then yes else no))
+  (in custom do_action_operand at level 0, c constr at level 200,
+   yes custom do_action_operand at level 0, no custom do_action_operand at level 0, only parsing).
 
 Notation "'let' x <- e ; rest" :=
-  (ActionSequencing.bindLocal e (fun x => rest))
+  (BlockExecution.bindBlock e (fun x => rest))
   (in custom do_statement at level 200, x constr at level 0 as name, e custom do_action_operand at level 0,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' 'mut' x <- e ; rest" :=
-  (ActionSequencing.bindMutable e (fun x _ => rest))
+  (BlockExecution.bindBlock e (fun value => BlockExecution.allocate (fun _ => value) (ownedMutable x in rest)))
   (in custom do_statement at level 200, x ident, e custom do_action_operand at level 0,
    rest custom do_statements at level 200, only parsing).
 
-Notation "x <- e ; rest" := (ActionSequencing.bindAssign (localAddress x) e rest)
+Notation "x <- e ; rest" :=
+  (BlockExecution.bindBlock e (fun value => BlockExecution.assign (localAddress x) (fun _ => value) rest))
   (in custom do_statement at level 200, x constr at level 200, e custom do_action_operand at level 0,
    rest custom do_statements at level 200, only parsing).
 

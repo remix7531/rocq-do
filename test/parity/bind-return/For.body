@@ -1,0 +1,4 @@
+do {
+  let _ <- for i in [0:2] do { if flag then { return i; }; emit i; };
+  return 8;
+}

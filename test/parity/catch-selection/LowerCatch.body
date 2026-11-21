@@ -1,0 +1,5 @@
+do {
+  try { if top then { abortTop; } else { abortLower; }; }
+  catch _reason : Flag => { emit 2; };
+  return 9;
+}

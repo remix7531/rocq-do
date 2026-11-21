@@ -1,0 +1,5 @@
+do {
+  try { if top then { readerTop; } else { readerLower; }; }
+  catch _reason => { return 9; };
+  return 1;
+}

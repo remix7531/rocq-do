@@ -1,0 +1,6 @@
+do {
+  let mut x <- do { if flag then { return 1; }; supply 2; };
+  x <- if flag then supply 3 else return 4;
+  emit x;
+  return x + 3;
+}

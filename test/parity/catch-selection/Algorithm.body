@@ -1,0 +1,11 @@
+do {
+  let mut n := input;
+  try {
+    emit 1;
+    if top then { abortTop; } else { abortLower; };
+  } catch _reason : errorFor n => {
+    emit 2;
+    n := n + 1;
+  } finally { emit 3; };
+  return n;
+}

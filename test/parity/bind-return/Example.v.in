@@ -1,0 +1,53 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Data.Monads Require Import StateMonad.
+From Do Require Import Notation.
+Import ListNotations.
+
+Definition Trace := state (list nat).
+Definition supply (n : nat) : Trace nat := mkState (fun log => (n, log)).
+Definition emit (n : nat) : Trace unit := mkState (fun log => (tt, log ++ [n])).
+
+Definition observeAlgorithm (flag : bool) : Trace nat :=
+@BODY@
+.
+Example observeAlgorithmTrue : runState (observeAlgorithm true) [] = (1, []) := eq_refl.
+Example observeAlgorithmFalse : runState (observeAlgorithm false) [] = (5, [2]) := eq_refl.
+
+Definition observeMutable (flag : bool) : Trace nat :=
+@Mutable@
+.
+Example observeMutableTrue : runState (observeMutable true) [] = (1, []) := eq_refl.
+Example observeMutableFalse : runState (observeMutable false) [] = (4, []) := eq_refl.
+
+Definition observeParenthesized (flag : bool) : Trace nat :=
+@Parenthesized@
+.
+Example observeParenthesizedTrue : runState (observeParenthesized true) [] = (4, [1]) := eq_refl.
+Example observeParenthesizedFalse : runState (observeParenthesized false) [] = (5, [2]) := eq_refl.
+
+Definition observeCleanup (flag : bool) : Trace nat :=
+@Cleanup@
+.
+Example observeCleanupTrue : runState (observeCleanup true) [] = (1, [9]) := eq_refl.
+Example observeCleanupFalse : runState (observeCleanup false) [] = (5, [9; 2]) := eq_refl.
+
+Definition observeFor (flag : bool) : Trace nat :=
+@For@
+.
+Example observeForTrue : runState (observeFor true) [] = (0, []) := eq_refl.
+Example observeForFalse : runState (observeFor false) [] = (8, [0; 1]) := eq_refl.
+
+Definition observeUnless (flag : bool) : Trace nat :=
+@Unless@
+.
+Example observeUnlessTrue : runState (observeUnless true) [] = (8, []) := eq_refl.
+Example observeUnlessFalse : runState (observeUnless false) [] = (2, []) := eq_refl.
+
+Definition observeBare (_ : bool) : Trace nat :=
+@Bare@
+.
+Example observeBareTrue : runState (observeBare true) [] = (1, []) := eq_refl.
+Example observeBareFalse : runState (observeBare false) [] = (1, []) := eq_refl.

@@ -1,0 +1,14 @@
+do {
+  try {
+    try {
+      writeState 9;
+      abort 7;
+    } finally {
+      let current <- readState;
+      emit current;
+      writeState 12;
+    };
+  } catch _reason => { emit 5; };
+  let final <- readState;
+  return final;
+}

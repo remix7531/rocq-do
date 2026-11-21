@@ -23,9 +23,9 @@ Qed.
 Theorem sumTo_fold n : sumTo n = fold_left Nat.add (seq 0 n) 0.
 Proof.
   let step := constr:(fun (state : nat * unit) i => (fst state + i, snd state)) in
-  change (FiniteIteration.traverse (fun i state next _ => next (step state i))
-            (seq 0 (n - 0)) (0, tt) fst = fold_left Nat.add (seq 0 n) 0);
-  rewrite (FiniteIteration.traverse_fold _ step (fun _ _ _ _ => eq_refl)).
+  change (FiniteIteration.traverseCursor (fun i state next _ => next (step state i))
+            (FiniteIteration.countFrom (n - 0) 0) (0, tt) fst = fold_left Nat.add (seq 0 n) 0);
+  rewrite (FiniteIteration.countFrom_fold _ step (fun _ _ _ _ => eq_refl)).
   rewrite Nat.sub_0_r. apply sum_fold_state.
 Qed.
 

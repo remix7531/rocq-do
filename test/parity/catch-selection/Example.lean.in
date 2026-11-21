@@ -1,0 +1,43 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+class ErrorFamily (A : Type) where errorType : Type
+instance (priority := high) : ErrorFamily Nat where errorType := Nat
+instance (priority := low) (A : Type) : ErrorFamily A where errorType := Bool
+abbrev errorFor {A : Type} (_ : A) [ErrorFamily A] : Type := ErrorFamily.errorType (A := A)
+abbrev Flag := Bool
+abbrev Log := ExceptT Nat (ExceptT Bool (StateM (List Nat)))
+def emit (x : Nat) : Log Unit := modify (fun log => log ++ [x])
+def abortTop : Log Unit := throwThe Nat 7
+def abortLower : Log Unit := throwThe Bool true
+def observe (action : Log Nat) := Id.run (action.run.run.run [])
+
+def typedCatch (top : Bool) (input : Nat) : Log Nat :=
+@BODY@
+example : observe (typedCatch true 2) = (.ok (.ok 3), [1, 2, 3]) := rfl
+example : observe (typedCatch false 2) = (.error true, [1, 3]) := rfl
+
+def lowerCatch (top : Bool) : Log Nat :=
+@LowerCatch@
+example : observe (lowerCatch true) = (.ok (.error 7), []) := rfl
+example : observe (lowerCatch false) = (.ok (.ok 9), [2]) := rfl
+
+def defaultCatch (top : Bool) : Log Nat :=
+@DefaultCatch@
+example : observe (defaultCatch true) = (.ok (.ok 9), [2]) := rfl
+example : observe (defaultCatch false) = (.error true, []) := rfl
+
+def readerTop : ReaderT Nat Log Unit := throwThe Nat 7
+def readerLower : ReaderT Nat Log Unit := throwThe Bool true
+def readerCatch (top : Bool) : ReaderT Nat Log Nat :=
+@ReaderCatch@
+example : observe ((readerCatch true).run 0) = (.ok (.ok 9), []) := rfl
+example : observe ((readerCatch false).run 0) = (.error true, []) := rfl
+
+def stateTop : StateT Nat Log Unit := throwThe Nat 7
+def stateLower : StateT Nat Log Unit := throwThe Bool true
+def stateCatch (top : Bool) : StateT Nat Log Nat :=
+@StateCatch@
+def observeState (action : StateT Nat Log Nat) := Id.run ((action.run 0).run.run.run [])
+example : observeState (stateCatch true) = (.ok (.ok (9, 0)), []) := rfl
+example : observeState (stateCatch false) = (.error true, []) := rfl

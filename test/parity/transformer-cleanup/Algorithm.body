@@ -1,0 +1,13 @@
+do {
+  try {
+    writeState 9;
+    emit 1;
+    if failBody then { abort 7; };
+    return 11;
+  } finally {
+    let current <- readState;
+    emit current;
+    writeState 12;
+    if failCleanup then { abort 13; };
+  };
+}

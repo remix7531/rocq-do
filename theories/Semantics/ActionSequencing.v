@@ -37,6 +37,36 @@ Definition pureOperand {Result Value} (value : Value) : OperandPlan Result Value
      operandValue := fun _ => value;
      runOperand := fun next => next tt |}.
 
+Record Initializer (place : Place) (State Result Value : Type) := {
+  LocalInput : Type;
+  localValue : LocalInput -> Value;
+  bindInitializer : (LocalInput -> Command place State Result) -> Command place State Result
+}.
+Arguments localValue {place State Result Value} _ _.
+Arguments bindInitializer {place State Result Value} & _ _.
+
+Definition pureInitializer {place State Result Value} (value : State -> Value)
+    : Initializer place State Result Value :=
+  {| LocalInput := State;
+     localValue := value;
+     bindInitializer := fun rest => command (fun cells => execute (rest cells) cells) |}.
+
+Definition actionInitializer {M} {operations : Monad M} {place State Result Value}
+    (action : State -> M Value) : Initializer place State (M Result) Value :=
+  {| LocalInput := Value; localValue := fun v => v; bindInitializer := bindLocal action |}.
+
+Record LocalArgument {place State Result Value} (source : Initializer place State Result Value) :=
+  captured { capturedInput : LocalInput _ _ _ _ source }.
+Arguments captured {place State Result Value source} _.
+
+Definition capturedValue {place State Result Value} {source : Initializer place State Result Value}
+    (argument : LocalArgument source) := localValue source (capturedInput source argument).
+
+Definition declareLocal {place State Result Value} (source : Initializer place State Result Value)
+    (rest : LocalArgument source -> Command place State Result) :=
+  bindInitializer source (fun input => rest (captured input)).
+Arguments declareLocal {place State Result Value} & source rest.
+
 Definition bindOperand {M} {operations : Monad M} {Result Value A}
     (action : M A) (rest : A -> OperandPlan (M Result) Value) : OperandPlan (M Result) Value :=
   {| OperandBindings := {value : A & OperandBindings (rest value)};
@@ -70,13 +100,14 @@ Definition sequence {M} {operations : Monad M} {place State Result}
   bindLocal action (fun _ => rest).
 
 Definition TerminalValue (place : Place) (Result : Type) : Type :=
-  match place with Returning => Result | Body _ => unit end.
+  match place with Returning => Result | Body _ => unit | Binding _ Value => Value end.
 
 Definition terminal {M} {operations : Monad M} {State Result} {place : Place} :
     (State -> M (TerminalValue place Result)) -> Command place State (M Result) :=
   match place as p return (State -> M (TerminalValue p Result)) -> Command p State (M Result) with
   | Returning => fun action => BlockExecution.give action
   | Body _ => fun action => sequence action finish
+  | Binding _ _ => fun action => bindLocal action yieldValue
   end.
 
 Arguments monadicGive {M operations place State Value} & value.

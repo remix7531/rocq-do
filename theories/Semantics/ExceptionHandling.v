@@ -2,7 +2,7 @@
    SPDX-License-Identifier: MIT *)
 
 From ExtLib.Structures Require Import Monad MonadExc.
-From ExtLib.Data.Monads Require Import StateMonad EitherMonad.
+From ExtLib.Data.Monads Require Import StateMonad EitherMonad IdentityMonad ReaderMonad.
 From Do.Semantics Require Import BlockExecution.
 
 (* The downstream command is run after catch and finally have completed. *)
@@ -26,6 +26,7 @@ Definition protectedTargets {M} {operations : Monad M} {State Result} (place : P
   match place with
   | Returning => fun _ => tt
   | Body _ => fun target jump cells => delay (fun _ => target jump cells)
+  | Binding _ _ => fun target exit cells => delay (fun _ => target exit cells)
   end.
 
 Record Clauses (place : Place) (State : Type) (M : Type -> Type) (Result : Type) := clauses {
@@ -45,6 +46,45 @@ Definition handle {M E} {errors : MonadExc E M} {place State Result}
   clauses (fun initial target action =>
     protect later initial target (catch action (fun error => execute (handler error) initial target))).
 
+Class DefaultException (M : Type -> Type) := {
+  defaultError : Type;
+  defaultOperations : MonadExc defaultError M
+}.
+
+#[export] Hint Mode DefaultException ! : typeclass_instances.
+
+#[export] Instance defaultEitherT E M {operations : Monad M}
+    : DefaultException (eitherT E M) | 1 :=
+  {| defaultError := E; defaultOperations := @Exception_eitherT E M operations |}.
+
+#[export] Instance defaultStateT S M {operations : Monad M} {base : DefaultException M}
+    : DefaultException (stateT S M) | 2 :=
+  {| defaultError := defaultError; defaultOperations := @Exc_stateT S M operations _ defaultOperations |}.
+
+#[export] Instance defaultReaderT Environment M {operations : Monad M} {base : DefaultException M}
+    : DefaultException (readerT Environment M) | 2 :=
+  {| defaultError := defaultError; defaultOperations := @MonadExc_readerT Environment M _ defaultOperations |}.
+
+#[export] Instance defaultFromMonadExc E M {errors : MonadExc E M} : DefaultException M | 100 :=
+  {| defaultError := E; defaultOperations := errors |}.
+
+#[export] Instance liftedEitherTException Outer E M {errors : MonadExc E M}
+    : MonadExc E (eitherT Outer M) | 20 :=
+  {| raise := fun A error => mkEitherT (raise error);
+     MonadExc.catch := fun A action handler =>
+       mkEitherT (MonadExc.catch (unEitherT action) (fun error => unEitherT (handler error))) |}.
+
+Definition handleDefault {M} {default : DefaultException M} {place State Result}
+    (handler : @defaultError M default -> Command place State (M Result)) (later : Clauses place State M Result) :=
+  @handle M _ (@defaultOperations M default) place State Result handler later.
+
+Definition handleAtEntry {M place State Result} (errorAt : State -> Type)
+    (errors : forall initial, MonadExc (errorAt initial) M)
+    (handler : forall initial, errorAt initial -> Command place State (M Result))
+    (later : Clauses place State M Result) : Clauses place State M Result :=
+  clauses (fun initial target action =>
+    protect (@handle M _ (errors initial) _ _ _ (handler initial) later) initial target action).
+
 (* A catch handles one error type. Finalization must also run on failures
    from lower transformer layers. *)
 Class MonadFinally (M : Type -> Type) := {
@@ -52,6 +92,10 @@ Class MonadFinally (M : Type -> Type) := {
 }.
 
 #[export] Hint Mode MonadFinally ! : typeclass_instances.
+
+#[export] Instance finallyIdentity : MonadFinally ident :=
+  {| finalizeBoth := fun A B body cleanup =>
+       let a := unIdent body in mkIdent (a, unIdent (cleanup (Some a))) |}.
 
 Definition combineOutcomes {E A B} (body : E + A) (cleanup : E + B) : E + (A * B) :=
   match body, cleanup with
@@ -79,6 +123,23 @@ Definition combineOutcomes {E A B} (body : E + A) (cleanup : E + B) : E + (A * B
            unEitherT (cleanup (match result with Some (inr a) => Some a | _ => None end))))
          (fun outcomes => ret (combineOutcomes (fst outcomes) (snd outcomes)))) |}.
 
+#[export] Instance finallyStateT S M {operations : Monad M} {base : MonadFinally M}
+    : MonadFinally (stateT S M) :=
+  {| finalizeBoth := fun A B body cleanup =>
+       mkStateT (fun initial =>
+         bind (finalizeBoth (runStateT body initial) (fun result =>
+           match result with
+           | Some (a, updated) => runStateT (cleanup (Some a)) updated
+           | None => runStateT (cleanup None) initial
+           end))
+           (fun outcomes => let '((a, _), (b, final)) := outcomes in ret ((a, b), final))) |}.
+
+#[export] Instance finallyReaderT Environment M {base : MonadFinally M}
+    : MonadFinally (readerT Environment M) :=
+  {| finalizeBoth := fun A B body cleanup =>
+       mkReaderT (fun env => finalizeBoth (runReaderT body env)
+         (fun result => runReaderT (cleanup result) env)) |}.
+
 Inductive CleanupExit := cleaned.
 
 (* The finalizer receives the cells at try entry. Its own mutations are
@@ -101,7 +162,7 @@ Definition tryThen {M} {operations : Monad M} {place State Result}
     bind (protect handlers initial protected (execute body initial protected)) resume).
 
 Definition WholeResult (place : Place) (M : Type -> Type) (Result : Type) :=
-  match place with Returning => Result | Body _ => Deferred (M Result) end.
+  match place with Returning => Result | Body _ | Binding _ _ => Deferred (M Result) end.
 
 Definition tryWhole {M} {operations : Monad M} {place State Result} :
     Command place State (M (WholeResult place M Result)) ->
@@ -113,11 +174,18 @@ Definition tryWhole {M} {operations : Monad M} {place State Result} :
   | Body jumpType => fun body handlers => command (fun initial target =>
       let protected := protectedTargets (Body jumpType) target in
       bind (protect handlers initial protected (execute body initial protected)) resume)
+  | Binding jumpType valueType => fun body handlers => command (fun initial target =>
+      let protected := protectedTargets (Binding jumpType valueType) target in
+      bind (protect handlers initial protected (execute body initial protected)) resume)
   end.
 
 Arguments returnFromTry {M operations place State Result} & inner.
 
 Arguments handle {M E errors place State Result} & handler later.
+
+Arguments handleDefault {M default place State Result} & handler later.
+
+Arguments handleAtEntry {M place State Result} & errorAt errors handler later.
 
 Arguments cleanup {M operations finalization place State Result} & finalizer.
 

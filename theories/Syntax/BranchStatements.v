@@ -14,7 +14,7 @@ Declare Custom Entry do_branch_tail.
 
 Declare Custom Entry do_cases.
 
-Notation "" := BlockExecution.finish (in custom do_else at level 0, only parsing).
+Notation "" := (ltac2:(Blocks.elaborate_fallthrough ())) (in custom do_else at level 0, only parsing).
 
 Notation "'else' '{' body '}'" := body
   (in custom do_else at level 0, body custom do_statements at level 200, only parsing).
@@ -57,7 +57,7 @@ Notation "'let' p := e 'then' '{' yes '}' no" :=
    yes custom do_statements at level 200, no custom do_else at level 1, only parsing).
 
 Notation "'let' p <- action 'then' '{' yes '}' no" :=
-  (ActionSequencing.bindLocal action
+  (BlockExecution.bindBlock action
     (fun value => match true, value with true, p => yes | _, _ => no end))
   (in custom do_condition at level 200, p pattern at level 200,
    action custom do_action_operand at level 0, yes custom do_statements at level 200,
@@ -68,7 +68,7 @@ Notation "'if' branch ; next" := (next branch)
    next custom do_branch_tail at level 0, only parsing).
 
 Notation "'unless' e body ; next" :=
-  (next (withOperand e (fun flag : bool => if flag then BlockExecution.finish else body)))
+  (next (withOperand e (fun flag : bool => if flag then ltac2:(Blocks.elaborate_fallthrough ()) else body)))
   (in custom do_statement at level 200, e constr at level 0, body custom do_body at level 0,
    next custom do_branch_tail at level 0, only parsing).
 

@@ -23,3 +23,8 @@ private def heterogeneousCapture : Prod Nat Bool :=
 private def overlappingRecursive : Nat :=
 @OverlappingRecursive@
 #guard overlappingRecursive == 5
+
+private def smallerArgument (input : Count) : Count :=
+@SmallerArgument@
+#guard smallerArgument 2 == 6
+#guard smallerArgument 3 == 15

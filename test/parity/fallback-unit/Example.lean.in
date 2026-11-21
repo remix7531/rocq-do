@@ -1,0 +1,7 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def failAction : Option Unit := none
+def sample (input : Option Nat) : Option Unit :=
+@BODY@
+#guard sample none == some () && sample (some 1) == none

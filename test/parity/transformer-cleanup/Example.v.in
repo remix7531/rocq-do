@@ -1,0 +1,41 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Stdlib Require Import List.
+From ExtLib.Structures Require Import Monad MonadExc.
+From ExtLib.Data.Monads Require Import StateMonad EitherMonad ReaderMonad IdentityMonad.
+From Do Require Import Notation.
+Import ListNotations.
+
+Definition Logged := eitherT nat (state (list nat)).
+Definition Stack := stateT nat Logged.
+#[local] Existing Instance Monad_stateT.
+
+Definition readState : Stack nat := mkStateT (fun s => ret (s, s)).
+Definition writeState (v : nat) : Stack unit := mkStateT (fun _ => ret (tt, v)).
+Definition emit (v : nat) : Stack unit :=
+  mkStateT (fun s => mkEitherT (mkState (fun log => (inr (tt, s), log ++ [v])))).
+Definition abort (v : nat) : Stack unit := raise v.
+
+Definition program (failBody failCleanup : bool) : Stack nat :=
+@BODY@
+.
+
+Definition observe body cleanup := runState (unEitherT (runStateT (program body cleanup) 3)) [].
+Example success : observe false false = (inr (11, 12), [1; 9]) := eq_refl.
+Example rollback : observe true false = (inl 7, [1; 3]) := eq_refl.
+Example cleanup_error : observe false true = (inl 13, [1; 9]) := eq_refl.
+Example both_errors : observe true true = (inl 13, [1; 3]) := eq_refl.
+
+Definition recovered : Stack nat :=
+@Recovered@
+.
+Example entry_state_after_base_error :
+  runState (unEitherT (runStateT recovered 3)) [] = (inr (3, 3), [3; 5]) := eq_refl.
+
+Definition readerBody : readerT nat ident nat := mkReaderT (fun env => mkIdent (env + 1)).
+Definition readerCleanup (value : option nat) : readerT nat ident nat :=
+  mkReaderT (fun env => mkIdent (match value with Some n => env + n | None => 0 end)).
+Example reader_and_identity env :
+  unIdent (runReaderT (ExceptionHandling.finalizeBoth readerBody readerCleanup) env) =
+  (env + 1, env + (env + 1)) := eq_refl.

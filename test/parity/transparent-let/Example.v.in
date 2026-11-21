@@ -1,0 +1,18 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Do Require Import Notation.
+Class Rank (n : nat) := value : nat.
+#[local] Instance specialized : Rank 2 | 1 := 10.
+#[local] Instance generic n : Rank n | 100 := 99.
+Definition rank n {instance : Rank n} := @value n instance.
+Definition result : nat :=
+@BODY@
+.
+Example local_result : result = 10 := eq_refl.
+Example native_result : (let n := 2 in rank n) = 10 := eq_refl.
+Definition withEvidence : nat := Id.run do { let n := 2; have h : n = 2 := eq_refl; return n; }.
+Definition abstractHave : nat :=
+@AbstractHave@
+.
+Example opaque_during_elaboration : abstractHave = 99 := eq_refl.

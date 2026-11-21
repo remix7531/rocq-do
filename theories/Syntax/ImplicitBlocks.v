@@ -3,7 +3,7 @@
 
 From Ltac2 Require Import Ltac2.
 From Do.Semantics Require Import ActionSequencing.
-From Do.Syntax Require Import Blocks LoopStatements BranchStatements ExceptionStatements.
+From Do.Syntax Require Import Blocks ActionStatements LoopStatements BranchStatements ExceptionStatements.
 
 Declare Custom Entry do_implicit_return.
 
@@ -18,16 +18,33 @@ Notation "'return' body" := (ltac2:(Blocks.elaborate_block preterm:(BlockExecuti
 
 Notation "'unless' e body" :=
   (BlockExecution.runMonadic BlockExecution.run (fun _ : BlockExecution.MonadicStart =>
+    let boundary := BlockExecution.monadicStart in
     BlockExecution.followBranch (ActionSequencing.monadicGive (fun _ => tt))
       (withOperand e (fun flag : bool => if flag then BlockExecution.finish else body))))
   (at level 200, e constr at level 0, body custom do_body at level 0, only parsing).
 
 Notation "'for' loop" :=
   (BlockExecution.runMonadic BlockExecution.run (fun _ : BlockExecution.MonadicStart =>
+    let boundary := BlockExecution.monadicStart in
     FiniteIteration.loopThen loop (ActionSequencing.monadicGive (fun _ => tt))))
   (at level 200, loop custom do_loop at level 0, only parsing).
 
 Notation "'try' '{' start body '}' clauses" :=
-  (BlockExecution.runMonadic start (fun _ : BlockExecution.MonadicStart => ExceptionHandling.tryWhole body clauses))
+  (BlockExecution.runMonadic start (fun _ : BlockExecution.MonadicStart =>
+    let boundary := BlockExecution.monadicStart in ExceptionHandling.tryWhole body clauses))
   (at level 200, start custom do_start at level 0, body custom do_statements at level 200,
+   clauses custom do_try_clauses at level 1, only parsing).
+
+Local Set Warnings "-level-0-notation-not-closed".
+
+Notation "'for' loop" := (FiniteIteration.loopThen loop (BlockExecution.yieldValue tt))
+  (in custom do_action_operand at level 0, loop custom do_loop at level 0, only parsing).
+
+Notation "'unless' e body" :=
+  (BlockExecution.followBranch (BlockExecution.yieldValue tt)
+    (withOperand e (fun flag : bool => if flag then BlockExecution.finish else body)))
+  (in custom do_action_operand at level 0, e constr at level 0, body custom do_body at level 0, only parsing).
+
+Notation "'try' '{' body '}' clauses" := (ExceptionHandling.tryWhole body clauses)
+  (in custom do_action_operand at level 0, body custom do_statements at level 200,
    clauses custom do_try_clauses at level 1, only parsing).

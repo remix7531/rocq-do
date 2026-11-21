@@ -1,0 +1,16 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def tick : Option Unit := none
+def p (flag : Bool) : Option Unit :=
+@BODY@
+#guard p false == some () && p true == none
+def loop (n : Nat) : Option Unit :=
+@Loop@
+def endBind (action : Option Nat) : Option Unit :=
+@Bind@
+def assign : Option Unit :=
+@Assign@
+#guard loop 0 == some () && loop 1 == none
+#guard endBind (some 2) == some () && endBind none == none
+#guard assign == some ()

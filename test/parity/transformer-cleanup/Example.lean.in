@@ -1,0 +1,21 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Stack := StateT Nat (ExceptT Nat (StateM (List Nat)))
+def readState : Stack Nat := get
+def writeState (v : Nat) : Stack Unit := set v
+def emit (v : Nat) : Stack Unit := modifyThe (List Nat) (fun log => log ++ [v])
+def abort (v : Nat) : Stack Unit := throw v
+
+def program (failBody failCleanup : Bool) : Stack Nat :=
+@BODY@
+
+def observe (body cleanup : Bool) := Id.run ((((program body cleanup).run 3).run).run [])
+example : observe false false = (.ok (11, 12), [1, 9]) := rfl
+example : observe true false = (.error 7, [1, 3]) := rfl
+example : observe false true = (.error 13, [1, 9]) := rfl
+example : observe true true = (.error 13, [1, 3]) := rfl
+
+def recovered : Stack Nat :=
+@Recovered@
+example : Id.run (((recovered.run 3).run).run []) = (.ok (3, 3), [3, 5]) := rfl

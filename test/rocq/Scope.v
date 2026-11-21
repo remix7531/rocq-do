@@ -106,7 +106,19 @@ Fail Definition assign_immutable_address (outside : LocalState.Address unit nat)
   alias := 99;
   return total;
 }.
-Fail Definition missing_return := Id.run do { let x := 0; }.
+Fail Definition borrowed_witness (outside : LocalState.Address unit nat)
+    (provided : LocalState.Writable outside) : nat := Id.run do {
+  let mut count := 1;
+  have permission := provided;
+  outside := 99;
+  return count;
+}.
+Example marker_value : Id.run do {
+  let mut x := 1;
+  have marker := BlockExecution.monadicStart;
+  return x + 1;
+} = 2 := eq_refl.
+Fail Definition missing_return : nat := Id.run do { let x := 0; }.
 Fail Definition outside_break : nat := Id.run do { break; }.
 Fail Definition outside_continue : nat := Id.run do { if true then { continue; }; return 0; }.
 

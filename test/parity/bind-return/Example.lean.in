@@ -1,0 +1,41 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+abbrev Trace := StateM (List Nat)
+def supply (n : Nat) : Trace Nat := pure n
+def emit (n : Nat) : Trace Unit := modify (fun log => log ++ [n])
+
+def observeAlgorithm (flag : Bool) : Trace Nat :=
+@BODY@
+#guard Id.run ((observeAlgorithm true).run []) == (1, [])
+#guard Id.run ((observeAlgorithm false).run []) == (5, [2])
+
+def observeMutable (flag : Bool) : Trace Nat :=
+@Mutable@
+#guard Id.run ((observeMutable true).run []) == (1, [])
+#guard Id.run ((observeMutable false).run []) == (4, [])
+
+def observeParenthesized (flag : Bool) : Trace Nat :=
+@Parenthesized@
+#guard Id.run ((observeParenthesized true).run []) == (4, [1])
+#guard Id.run ((observeParenthesized false).run []) == (5, [2])
+
+def observeCleanup (flag : Bool) : Trace Nat :=
+@Cleanup@
+#guard Id.run ((observeCleanup true).run []) == (1, [9])
+#guard Id.run ((observeCleanup false).run []) == (5, [9, 2])
+
+def observeFor (flag : Bool) : Trace Nat :=
+@For@
+#guard Id.run ((observeFor true).run []) == (0, [])
+#guard Id.run ((observeFor false).run []) == (8, [0, 1])
+
+def observeUnless (flag : Bool) : Trace Nat :=
+@Unless@
+#guard Id.run ((observeUnless true).run []) == (8, [])
+#guard Id.run ((observeUnless false).run []) == (2, [])
+
+def observeBare (_ : Bool) : Trace Nat :=
+@Bare@
+#guard Id.run ((observeBare true).run []) == (1, [])
+#guard Id.run ((observeBare false).run []) == (1, [])

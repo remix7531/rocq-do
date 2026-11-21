@@ -1,0 +1,1 @@
+Id.run do { let n := 2; return rank n; }

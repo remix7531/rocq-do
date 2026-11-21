@@ -1,0 +1,25 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From ExtLib.Data.Monads Require Import OptionMonad.
+From Do Require Import Notation.
+Definition tick : option unit := None.
+Definition p (flag : bool) : option unit :=
+@BODY@
+.
+Example a : p false = Some tt := eq_refl.
+Example b : p true = None := eq_refl.
+Definition loop (n : nat) : option unit :=
+@Loop@
+.
+Definition endBind (action : option nat) : option unit :=
+@Bind@
+.
+Definition assign : option unit :=
+@Assign@
+.
+Example empty_loop : loop 0 = Some tt := eq_refl.
+Example failing_loop : loop 1 = None := eq_refl.
+Example successful_bind : endBind (Some 2) = Some tt := eq_refl.
+Example failing_bind : endBind None = None := eq_refl.
+Example assignment_falls_through : assign = Some tt := eq_refl.

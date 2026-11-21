@@ -1,0 +1,4 @@
+do {
+  let _ <- unless flag do { return 2; };
+  return 8;
+}

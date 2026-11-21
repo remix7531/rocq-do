@@ -46,9 +46,3 @@ Proof. reflexivity. Qed.
 Definition pure_none : option nat := Id.run do { return None; }.
 Definition pure_nil : list nat := Id.run do { return nil; }.
 Fail Definition mismatch : option nat := do { let x <- Some true; return x; }.
-Fail Definition bare_nested_action : option nat :=
-  do { let x <- do { return 2; }; return (x + 1); }.
-Fail Definition bare_nested_mutable : option nat :=
-  do { let mut x <- do { return 2; }; return (x + 1); }.
-Fail Definition bare_nested_assignment : option nat :=
-  do { let mut x := 0; x <- do { return 2; }; return (x + 1); }.

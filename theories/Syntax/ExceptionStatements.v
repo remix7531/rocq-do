@@ -18,16 +18,17 @@ Notation "" := ExceptionHandling.done
 Notation "clauses" := clauses
   (in custom do_later_clauses at level 0, clauses custom do_try_clauses at level 1, only parsing).
 
-Notation "'catch' x => '{' handler '}' later" := (ExceptionHandling.handle (fun x => handler) later)
+Notation "'catch' x => '{' handler '}' later" := (ExceptionHandling.handleDefault (fun x => handler) later)
   (in custom do_try_clauses at level 1, x name, handler custom do_statements at level 200,
    later custom do_later_clauses at level 0, only parsing).
 
-Notation "'catch' x : T => '{' handler '}' later" := (ExceptionHandling.handle (fun x : T => handler) later)
+Notation "'catch' x : T => '{' handler '}' later" :=
+  (ExceptionHandling.handleAtEntry (readOperand T) (fun _ => _) (fun _ x => handler) later)
   (in custom do_try_clauses at level 1, x name, T constr at level 200,
    handler custom do_statements at level 200, later custom do_later_clauses at level 0, only parsing).
 
 Notation "'catch' '|' p => '{' handler '}' more later" :=
-  (ExceptionHandling.handle (exhaustive (MatchCases.firstMatch
+  (ExceptionHandling.handleDefault (exhaustive (MatchCases.firstMatch
     (fun error => match true, error with true, p => MatchCases.matched handler | _, _ => None end) more)) later)
   (in custom do_try_clauses at level 1, p pattern at level 200, handler custom do_statements at level 200,
    more custom do_cases at level 1, later custom do_later_clauses at level 0, only parsing).

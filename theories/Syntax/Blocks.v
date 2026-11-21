@@ -39,19 +39,16 @@ Ltac2 elaborate_block start body :=
   | _ => ()
   end;
   exact (BlockExecution.runMonadic $preterm:start
-    (fun _ : BlockExecution.MonadicStart => $preterm:body)).
+    (fun _ : BlockExecution.MonadicStart => let boundary := BlockExecution.monadicStart in $preterm:body)).
 
 Notation "'Id.run' 'do' '{' start body '}'" :=
-  (BlockExecution.runWith start (fun _ : BlockExecution.BlockStart => body))
+  (BlockExecution.runWith start (fun _ : BlockExecution.BlockStart => let boundary := BlockExecution.blockStart in body))
   (at level 0, start custom do_start at level 0, body custom do_statements at level 200,
    only parsing).
 
 Notation "'do' '{' start body '}'" := (ltac2:(elaborate_block start body))
   (at level 0, start custom do_start at level 0, body custom do_statements at level 200,
    only parsing).
-
-Notation "" := BlockExecution.finish
-  (in custom do_statements at level 0, only parsing).
 
 Notation "body" := body
   (in custom do_statements at level 0, body custom do_statement at level 200, only parsing).
@@ -87,6 +84,19 @@ Ltac2 elaborate_return_operand operand :=
 Ltac2 elaborate_empty_return () :=
   elaborate_return (fun () => exact (fun _ => tt)).
 
+Ltac2 elaborate_fallthrough () :=
+  lazy_match! goal with
+  | [ |- BlockExecution.Command ?place _ _ ] =>
+    lazy_match! (Std.eval_hnf place) with
+    | BlockExecution.Returning => elaborate_empty_return ()
+    | BlockExecution.Body _ => exact BlockExecution.finish
+    | BlockExecution.Binding _ _ => exact (BlockExecution.yieldValue tt)
+    end
+  end.
+
+Notation "" := (ltac2:(elaborate_fallthrough ()))
+  (in custom do_statements at level 0, only parsing).
+
 Notation "'return' e ; tail" := (ltac2:(elaborate_return_operand e))
   (in custom do_statement at level 200, e constr at level 200,
    tail custom do_statements at level 200, only parsing).
@@ -97,23 +107,36 @@ Notation "'break' ; tail" := BlockExecution.breakLoop
 Notation "'continue' ; tail" := BlockExecution.continueLoop
   (in custom do_statement at level 200, tail custom do_statements at level 200, only parsing).
 
+Notation "'ownedMutable' x 'in' rest" :=
+  (fun x _ => let registration := LocalState.writable x in rest)
+  (at level 200, x ident, rest at level 200, only parsing).
+
 Notation "'let' 'mut' x := e ; rest" :=
-  (withOperand e (fun value => BlockExecution.allocate (fun _ => value) (fun x _ => rest)))
+  (withOperand e (fun value => BlockExecution.allocate (fun _ => value) (ownedMutable x in rest)))
   (in custom do_statement at level 200, x ident, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' 'mut' x : T := e ; rest" :=
-  (withOperand (e : T) (fun value => BlockExecution.allocate (fun _ => value) (fun x _ => rest)))
+  (withOperand (e : T) (fun value => BlockExecution.allocate (fun _ => value) (ownedMutable x in rest)))
   (in custom do_statement at level 200, x ident, T constr at level 200, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 
+(* A local definition exposes its initializer to conversion and typeclass search
+   while the rest of the block is being elaborated. *)
+Local Notation "'declareLocal' x := e 'in' rest" :=
+  (ActionSequencing.declareLocal ltac2:(first
+    [ apply ActionSequencing.pureInitializer; StatementOperands.elaborate_operand e
+    | apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand e ])
+    (fun argument => let x := ActionSequencing.capturedValue argument in rest))
+  (at level 200, x name, e at level 200, rest at level 200, only parsing).
+
 Notation "'let' x := e ; rest" :=
-  (withOperand e (fun x => rest))
+  (declareLocal x := e in rest)
   (in custom do_statement at level 200, x constr at level 0 as name, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' x : T := e ; rest" :=
-  (withOperand (e : T) (fun x => rest))
+  (declareLocal x := (e : T) in rest)
   (in custom do_statement at level 200, x constr at level 0 as name, T constr at level 200, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 

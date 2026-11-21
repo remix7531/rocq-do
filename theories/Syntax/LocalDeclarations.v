@@ -18,8 +18,16 @@ Notation "'let' ( x , y ) := e ; rest" :=
 
 Declare Custom Entry do_pattern_exit.
 
-Notation "'return' e" := (ltac2:(Blocks.elaborate_return_operand e))
-  (in custom do_pattern_exit at level 200, e constr at level 200, only parsing).
+Declare Custom Entry do_pattern_return.
+
+Notation "" := (ltac2:(Blocks.elaborate_empty_return ()))
+  (in custom do_pattern_return at level 0, only parsing).
+
+Notation "e" := (ltac2:(Blocks.elaborate_return_operand e))
+  (in custom do_pattern_return at level 0, e constr at level 200, only parsing).
+
+Notation "'return' operand" := operand
+  (in custom do_pattern_exit at level 200, operand custom do_pattern_return at level 0, only parsing).
 
 Notation "'break'" := BlockExecution.breakLoop (in custom do_pattern_exit at level 0, only parsing).
 
@@ -87,23 +95,23 @@ Notation "'let' ctor x .. y := e | fallback ; rest" :=
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ( x , y ) <- action ; rest" :=
-  (ActionSequencing.bindLocal action (fun pair => let '(x, y) := pair in rest))
+  (BlockExecution.bindBlock action (fun pair => let '(x, y) := pair in rest))
   (in custom do_statement at level 200, x pattern at level 200, y pattern at level 200,
    action custom do_action_operand at level 0, rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ( p ) <- action | fallback ; rest" :=
-  (ActionSequencing.bindLocal action
+  (BlockExecution.bindBlock action
     (fun value => match true, value with true, p => rest | _, _ => fallback end))
   (in custom do_statement at level 200, p pattern at level 200, action custom do_action_operand at level 0,
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ctor <- action | fallback ; rest" :=
-  (ActionSequencing.bindLocal action (fun value => selectConstructor value ctor rest fallback))
+  (BlockExecution.bindBlock action (fun value => selectConstructor value ctor rest fallback))
   (in custom do_statement at level 200, ctor constr at level 0, action custom do_action_operand at level 0,
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ctor x .. y <- action | fallback ; rest" :=
-  (ActionSequencing.bindLocal action (fun value => selectConstructor value ctor (fun x => .. (fun y => rest) ..) fallback))
+  (BlockExecution.bindBlock action (fun value => selectConstructor value ctor (fun x => .. (fun y => rest) ..) fallback))
   (in custom do_statement at level 200, ctor constr at level 0, x closed binder, y closed binder,
    action custom do_action_operand at level 0, fallback custom do_pattern_exit at level 200,
    rest custom do_statements at level 200, only parsing).
@@ -135,6 +143,17 @@ Notation "'|' p => rhs more" :=
 (* Compile the clauses to a constructor tree. The guard checker then sees
    each recursive argument under the match that exposed its constructor. *)
 Local Ltac compile_equations choices cells :=
+  (* A later arm may already bind a smaller argument before an earlier arm
+     tests its constructor. Keep that argument in the selected right side. *)
+  let rec preserve_selected choice next :=
+    match choice with
+    | context scope [Some ?operand] =>
+      tryif is_var operand then fail 0 else
+      let selected := fresh "selected" in pose (selected := operand);
+      let protected := context scope [Some selected] in
+      preserve_selected protected next
+    | _ => next choice
+    end in
   let rec select choice :=
     let reduced := eval cbv beta iota zeta delta [MatchCases.firstMatch MatchCases.matched] in choice in
     match reduced with
@@ -142,11 +161,18 @@ Local Ltac compile_equations choices cells :=
     | None => fail 1 "Nonexhaustive recursive equations."
     | context[match ?value with _ => _ end] =>
       is_var value;
-      let abstraction := eval pattern value in reduced in
-      lazymatch abstraction with ?next _ =>
-        let equality := fresh in destruct value eqn:equality;
-        lazymatch type of equality with _ = ?constructor => select constr:(next constructor) end
-      end
+      let split protected :=
+        let abstraction := eval pattern value in protected in
+        lazymatch abstraction with ?next _ =>
+          let rec fields :=
+            let field := fresh in intro field;
+            lazymatch type of field with
+            | value = ?constructor => select constr:(next constructor)
+            | _ => fields
+            end in
+          case_eq value; fields
+        end in
+      preserve_selected reduced split
     end in
   select choices.
 

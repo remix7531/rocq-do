@@ -9,7 +9,7 @@ Module Id.
 End Id.
 
 Inductive LoopExit := Break | Continue.
-Inductive Place := Returning | Body (Jump : Type).
+Inductive Place := Returning | Body (Jump : Type) | Binding (Jump Value : Type).
 Definition Iterating := Body LoopExit.
 
 (* A block must produce its result. A statement body can also fall through
@@ -18,6 +18,7 @@ Definition Targets (place : Place) (State Result : Type) : Type :=
   match place with
   | Returning => unit
   | Body Jump => option Jump -> State -> Result
+  | Binding Jump Value => Value + Jump -> State -> Result
   end.
 
 Record Command (place : Place) (State Result : Type) := command {
@@ -79,6 +80,7 @@ Definition leaveScope {Value State Result} (place : Place) :
   match place with
   | Returning => fun _ => tt
   | Body _ => fun target jump cells => target jump (snd cells)
+  | Binding _ _ => fun target exit cells => target exit (snd cells)
   end.
 
 Definition allocate {place State Value Result} (initial : State -> Value)
@@ -94,8 +96,10 @@ Definition assign {place Tail Value State Result} (_ : Address Tail Value)
     (rest : Command place State Result) : Command place State Result :=
   command (fun cells => execute rest (@store _ _ _ slot (value cells) cells)).
 
-Definition branchPlace (place : Place) :=
-  match place with Returning => Body Empty_set | Body Jump => Body Jump end.
+Definition jumpType (place : Place) : Type :=
+  match place with Returning => Empty_set | Body Jump | Binding Jump _ => Jump end.
+
+Definition branchPlace (place : Place) := Body (jumpType place).
 
 Definition branchTargets {State Result} (place : Place) :
     (State -> Result) -> Targets place State Result -> Targets (branchPlace place) State Result :=
@@ -104,7 +108,32 @@ Definition branchTargets {State Result} (place : Place) :
       match jump with None => rest cells | Some impossible => match impossible with end end
   | Body _ => fun rest target jump cells =>
       match jump with None => rest cells | Some _ => target jump cells end
+  | Binding _ _ => fun rest target jump cells =>
+      match jump with None => rest cells | Some exit => target (inr exit) cells end
   end.
+
+Definition forwardJump {State Result} (place : Place) :
+    Targets place State Result -> jumpType place -> State -> Result :=
+  match place with
+  | Returning => fun _ impossible => match impossible with end
+  | Body _ => fun target jump => target (Some jump)
+  | Binding _ _ => fun target jump => target (inr jump)
+  end.
+
+(* A value produced by the operand resumes the bind at its updated state.
+   A return uses the enclosing result directly and skips this target. *)
+Definition bindBlock {place State Result Value}
+    (body : Command (Binding (jumpType place) Value) State Result)
+    (rest : Value -> Command place State Result) : Command place State Result :=
+  command (fun cells target => execute body cells (fun exit updated =>
+    match exit with
+    | inl value => execute (rest value) updated target
+    | inr jump => forwardJump place target jump updated
+    end)).
+Arguments bindBlock {place State Result Value} & body rest.
+
+Definition yieldValue {Jump State Result Value} (value : Value) : Command (Binding Jump Value) State Result :=
+  command (fun cells target => target (inl value) cells).
 
 Definition followBranch {place State Result} (rest : Command place State Result)
     (body : Command (branchPlace place) State Result) : Command place State Result :=

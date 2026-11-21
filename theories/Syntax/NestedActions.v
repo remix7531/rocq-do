@@ -33,15 +33,16 @@ Local Ltac2 rec close_count count :=
 Local Ltac2 rec action_hole hypotheses :=
   match hypotheses with
   | [] => Control.zero Match_failure
-  | (name, _, ty) :: earlier =>
-      lazy_match! ty with
+  | (name, definition, ty) :: earlier =>
+      match StatementOperands.block_mode definition with
+      | Some _ => Control.zero Match_failure
+      | None => lazy_match! ty with
       | OperandScope ?count =>
           let scope := Control.hyp name in
           let index := next_occurrence count constr:(O) in
           open_constr:(actionHole $scope $index)
-      | BlockExecution.BlockStart => Control.zero Match_failure
-      | BlockExecution.MonadicStart => Control.zero Match_failure
       | _ => action_hole earlier
+      end
       end
   end.
 

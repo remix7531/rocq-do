@@ -1,0 +1,8 @@
+Id.run do {
+  let rec classify : Count -> Count
+    | 0 => 4
+    | succ 0 => 5
+    | succ (succ 0) => 6
+    | succ (succ n) => classify n + 10;
+  return classify input;
+}
