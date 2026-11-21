@@ -40,11 +40,10 @@ Notation "e 'then' '{' yes '}' no" :=
 
 Local Ltac2 elaborate_named_condition operand :=
   NestedActions.elaborate_proof_initializer (fun flags expected =>
-    Control.plus (fun () =>
+    Control.plus (fun () => Constr.Pretype.pretype flags expected operand) (fun _ =>
       let flag := Constr.Pretype.pretype flags
         (Constr.Pretype.expected_oftype constr:(bool)) operand in
-      constr:($flag = true))
-    (fun _ => Constr.Pretype.pretype flags expected operand)).
+      constr:($flag = true))).
 
 Notation "h : e 'then' '{' yes '}' no" :=
   (namedConditionWithInitializer (ltac2:(elaborate_named_condition e))

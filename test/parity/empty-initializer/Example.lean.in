@@ -6,3 +6,16 @@ def total (xs : List Nat) := xs.foldl Nat.add 0
 def p : Nat :=
 @BODY@
 #guard p == 0
+
+def identityFn (x : A) := x
+def advance := Nat.succ
+def appendOne (xs : List A) (x : A) := xs ++ [x]
+def mutableInitializer : Nat :=
+@MutableInitializer@
+#guard mutableInitializer == 6
+
+def supply (x : A) := some x
+def unwrap (x : Option Nat) := x.getD 0
+def actionInitializer : Option Nat :=
+@ActionInitializer@
+#guard actionInitializer == some 13

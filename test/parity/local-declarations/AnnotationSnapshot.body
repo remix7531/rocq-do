@@ -1,0 +1,10 @@
+Id.run do {
+  let mut n := input;
+  let plain (h : n = n) : countFor n := mark h;
+  let rec recursive (h : n = n) : countFor n := mark h;
+  let rec byClause : countFor n -> countFor n
+    | 0 => n
+    | succ k => byClause k;
+  n := n + 1;
+  return (plain reflexive + recursive reflexive + byClause 1 + n);
+}

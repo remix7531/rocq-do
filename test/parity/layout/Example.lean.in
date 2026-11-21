@@ -1,0 +1,22 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+def u := ()
+def tick : StateM Nat Unit := modify Nat.succ
+
+#guard_msgs(drop warning) in
+def oneLine (input : Option Nat) : StateM Nat Unit :=
+@BODY@
+
+#guard_msgs(drop warning) in
+def multilineReturn : StateM Nat Unit :=
+@MultilineReturn@
+
+def alignedContinuation (input : Option Nat) : StateM Nat Unit :=
+@AlignedContinuation@
+
+example : (oneLine (some 2)).run 0 = ((), 0) := rfl
+example : (oneLine none).run 0 = ((), 0) := rfl
+example : multilineReturn.run 0 = ((), 0) := rfl
+example : (alignedContinuation (some 2)).run 0 = ((), 1) := rfl
+example : (alignedContinuation none).run 0 = ((), 0) := rfl

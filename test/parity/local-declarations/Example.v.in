@@ -36,3 +36,19 @@ Definition inferredFunction : nat :=
 @InferredFunction@
 .
 Example inferred_capture : inferredFunction = 10 := eq_refl.
+
+Class WitnessTag (P : Prop) := tag : nat.
+#[local] Instance naturalWitness (n : nat) : WitnessTag (n = n) | 1 := 10.
+#[local] Instance genericWitness P : WitnessTag P | 100 := 99.
+Definition mark {P} {instance : WitnessTag P} (_ : P) := @tag P instance.
+Class ResultFor (A : Type) := resultType : Type.
+#[local] Instance naturalResult : ResultFor nat | 1 := nat.
+#[local] Instance otherResult A : ResultFor A | 100 := bool.
+Definition countFor {A} {instance : ResultFor A} (_ : A) := @resultType A instance.
+Abbreviation succ := S.
+Abbreviation reflexive := eq_refl.
+
+Definition annotationSnapshot (input : nat) : nat :=
+@AnnotationSnapshot@
+.
+Example typed_snapshot : annotationSnapshot 2 = 25 := eq_refl.

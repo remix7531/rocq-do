@@ -2,7 +2,6 @@
    SPDX-License-Identifier: MIT *)
 
 From Do.Semantics Require Export (hints) BlockExecution ActionSequencing.
-From Do.Semantics Require BranchSelection.
 From Do.Semantics Require FiniteIteration BranchSelection.
 From Ltac2 Require Import Ltac2.
 From Do.Syntax Require Import StatementOperands.
@@ -20,19 +19,26 @@ Declare Custom Entry do_body.
 
 (* Ordinary expressions retain their pure reduction rule, including in monadic
    blocks. A nested action instead sequences its binds before the statement. *)
-Local Notation "'bindingFor' e" :=
-  (ltac2:(first
-    [ apply BlockExecution.pureLet; StatementOperands.elaborate_operand e
-    | apply ActionSequencing.bindLocal; NestedActions.elaborate_operand e
-    | apply ActionSequencing.withInitializer; NestedActions.elaborate_initializer e ]))
+(* A failed effectful interpretation must preserve the Gallina diagnostic for
+   the original operand and its expected type. *)
+Local Ltac2 with_operand_error ordinary alternative :=
+  Control.once (fun () => Control.plus
+    ordinary (fun error => Control.plus alternative (fun _ => Control.zero error))).
+
+Local Ltac2 elaborate_binding operand :=
+  with_operand_error (fun () => apply BlockExecution.pureLet; StatementOperands.elaborate_operand operand)
+    (fun () => first [ apply ActionSequencing.bindLocal; NestedActions.elaborate_operand operand
+                     | apply ActionSequencing.withInitializer; NestedActions.elaborate_initializer operand ]).
+
+Local Notation "'bindingFor' e" := (ltac2:(elaborate_binding e))
   (at level 1, e at level 0, only parsing).
 
 Notation "'withOperand' e k" := (ActionSequencing.withBinding (bindingFor e) k)
   (at level 1, e at level 0, k at level 0, only parsing).
 
 Notation "'conditionValue' e" :=
-  (ltac2:(first [ eexact ($preterm:e : bool)
-    | eexact (if BranchSelection.propositionDecision $preterm:e then true else false) ]))
+  (ltac2:(with_operand_error (fun () => eexact ($preterm:e : bool))
+    (fun () => eexact (if BranchSelection.propositionDecision $preterm:e then true else false))))
   (at level 1, e at level 0, only parsing).
 
 (* Level zero keeps do available as an ordinary identifier. Two entries between
@@ -79,25 +85,27 @@ Local Ltac2 rec specialize_command term :=
     ActionSequencing.withBinding ActionSequencing.assignWith ActionSequencing.declareLocal
     ActionSequencing.pureInitializer ActionSequencing.bindInitializer ActionSequencing.withInitializer
     ActionSequencing.capturedInput ActionSequencing.localValue
+    LocalState.snapshotAt LocalState.cellValue LocalState.olderCells
     LocalState.read LocalState.load LocalState.store LocalState.earlierSlot LocalState.newestSlot
     FiniteIteration.loopThen FiniteIteration.forCursor
     FiniteIteration.buildList FiniteIteration.buildStepped FiniteIteration.buildInterval
     FiniteIteration.listSource FiniteIteration.rangeSource FiniteIteration.steppedSource
+    FiniteIteration.delimitedSource FiniteIteration.listEnding FiniteIteration.collectionValue
+    FiniteIteration.applyCollection FiniteIteration.collectionArgument
     FiniteIteration.cursorBuilder BranchSelection.wholeBranch
     BranchSelection.namedConditionWithInitializer
     fst snd
   ] in $term in
   let ready := keep_source_lets reduced in
-  if Constr.equal ready reduced then
-    eval cbv beta iota delta [ActionSequencing.capturedValue ActionSequencing.capturedInput
-      ActionSequencing.localValue] in $ready
-  else specialize_command ready.
+  if Constr.equal ready reduced then ready else specialize_command ready.
 
 Local Ltac2 specialize_pure start body := Control.refine (fun () =>
-  specialize_command (Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+  let ready := specialize_command (Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
     (Constr.Pretype.expected_oftype (Control.goal ())) preterm:(
       BlockExecution.runWith $preterm:start (fun _ : BlockExecution.BlockStart =>
-        let boundary := BlockExecution.blockStart in $preterm:body)))).
+        let boundary := BlockExecution.blockStart in $preterm:body))) in
+  eval cbv beta iota delta [ActionSequencing.capturedValue ActionSequencing.capturedInput
+    ActionSequencing.localValue] in $ready).
 
 Notation "'Id.run' 'do' '{' start body '}'" :=
   (ltac2:(specialize_pure start body))
@@ -115,7 +123,13 @@ Notation "'Id.run' 'do' '{' 'return' e ; tail '}'" :=
 Notation "'Id.run' 'do' '{' 'return' ; tail '}'" := tt
   (at level 0, tail custom do_statements at level 200, only parsing).
 
-Notation "body" := body
+Local Ltac2 elaborate_statement body :=
+  Control.refine (fun () =>
+    let term := Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+      (Constr.Pretype.expected_oftype (Control.goal ())) body in
+    if StatementOperands.monadic_block () then term else specialize_command term).
+
+Notation "body" := (ltac2:(elaborate_statement body))
   (in custom do_statements at level 0, body custom do_statement at level 200, only parsing).
 
 (* The expected result supplies the element type of polymorphic values such as
@@ -151,9 +165,9 @@ Local Ltac2 rec deferred_depth result :=
 
 Local Ltac2 elaborate_return_with operand nested initialized :=
   let monadic () :=
-    first [ apply BlockExecution.give; nested ()
-          | apply ActionSequencing.monadicGive; operand ()
-          | apply ActionSequencing.returnInitializer; initialized () ] in
+    Control.plus (fun () => apply BlockExecution.give; nested ())
+      (fun _ => with_operand_error (fun () => apply ActionSequencing.monadicGive; operand ())
+        (fun () => apply ActionSequencing.returnInitializer; initialized ())) in
   match return_scope_of (List.rev (Control.hyps ())) with
   | PureReturn => apply BlockExecution.give; operand ()
   | CleanupReturn => Control.throw_invalid_argument "A finally block cannot return from the enclosing do block."
@@ -223,10 +237,10 @@ Notation "'let' 'mut' x : T := e ; rest" :=
 (* A local definition exposes its initializer to conversion and typeclass search
    while the rest of the block is being elaborated. *)
 Notation "'declareLocal' x := e 'in' rest" :=
-  (ActionSequencing.declareLocal ltac2:(first
-    [ apply ActionSequencing.pureInitializer; StatementOperands.elaborate_operand e
-    | apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand e
-    | NestedActions.elaborate_initializer e ])
+  (ActionSequencing.declareLocal ltac2:(with_operand_error
+    (fun () => apply ActionSequencing.pureInitializer; StatementOperands.elaborate_operand e)
+    (fun () => first [ apply ActionSequencing.actionInitializer; NestedActions.elaborate_operand e
+                     | NestedActions.elaborate_initializer e ]))
     (fun argument => atCurrentTarget (fun resume =>
       let x := ActionSequencing.capturedValue argument in resume rest)))
   (at level 200, x name, e at level 200, rest at level 200, only parsing).

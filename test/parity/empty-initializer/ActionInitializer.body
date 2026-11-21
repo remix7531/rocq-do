@@ -1,0 +1,5 @@
+do {
+  let mut value <- supply none;
+  value := some 13;
+  return unwrap value;
+}

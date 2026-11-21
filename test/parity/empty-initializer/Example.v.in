@@ -2,6 +2,7 @@
    SPDX-License-Identifier: MIT *)
 
 From Stdlib Require Import List.
+From ExtLib.Data.Monads Require Import OptionMonad.
 From Do Require Import Notation.
 Abbreviation empty := nil.
 Definition total (xs : list nat) := fold_left Nat.add xs 0.
@@ -9,3 +10,20 @@ Definition p : nat :=
 @BODY@
 .
 Example works : p = 0 := eq_refl.
+
+Definition identityFn {A} (x : A) := x.
+Definition advance := S.
+Definition appendOne {A} (xs : list A) (x : A) := xs ++ x :: nil.
+Definition mutableInitializer : nat :=
+@MutableInitializer@
+.
+Example inferred_from_assignment : mutableInitializer = 6 := eq_refl.
+
+Abbreviation some := Some.
+Abbreviation none := None.
+Definition supply {A} (x : A) := Some x.
+Definition unwrap (x : option nat) := match x with Some n => n | None => 0 end.
+Definition actionInitializer : option nat :=
+@ActionInitializer@
+.
+Example inferred_through_bind : actionInitializer = Some 13 := eq_refl.

@@ -1,0 +1,24 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From ExtLib.Data.Monads Require Import StateMonad.
+From Do Require Import Notation.
+Abbreviation some := Some.
+Definition u := tt.
+Definition tick : state nat unit := mkState (fun n => (tt, S n)).
+
+Definition oneLine (input : option nat) : state nat unit :=
+@BODY@
+.
+Definition multilineReturn : state nat unit :=
+@MultilineReturn@
+.
+Definition alignedContinuation (input : option nat) : state nat unit :=
+@AlignedContinuation@
+.
+
+Example one_line_hit : runState (oneLine (Some 2)) 0 = (tt, 1) := eq_refl.
+Example one_line_miss : runState (oneLine None) 0 = (tt, 0) := eq_refl.
+Example indented_action : runState multilineReturn 0 = (tt, 1) := eq_refl.
+Example aligned_hit : runState (alignedContinuation (Some 2)) 0 = (tt, 1) := eq_refl.
+Example aligned_miss : runState (alignedContinuation None) 0 = (tt, 0) := eq_refl.

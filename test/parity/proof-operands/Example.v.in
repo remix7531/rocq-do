@@ -24,3 +24,17 @@ Definition observe stop := runState (unEitherT (probe (fetch stop))) [].
 Example success : observe 0 = (inr 9, [1; 2; 3; 4; 5; 6; 7]) := eq_refl.
 Example conditionFailure : observe 2 = (inl 2, [1; 2]) := eq_refl.
 Example collectionFailure : observe 6 = (inl 6, [1; 2; 3; 4; 5; 6]) := eq_refl.
+
+Class DecisionFlavor (T : Type) := { value : T }.
+#[local] Instance truthFlavor : DecisionFlavor bool := {| value := false |}.
+#[local] Instance propFlavor : DecisionFlavor Prop := {| value := True |}.
+Definition chooseFlag {T : Type} {d : DecisionFlavor T} : T := @value T d.
+#[local] Instance trueDecision : Decidable True.
+Proof.
+  refine {| Decidable_witness := true |}.
+  split; intros; [exact I | reflexivity].
+Defined.
+Definition overloadedCondition : nat :=
+@OverloadedCondition@
+.
+Example selects_proposition : overloadedCondition = 1 := eq_refl.

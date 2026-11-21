@@ -120,7 +120,7 @@ For a new statement, also import `From Do.Syntax Require Import Blocks Statement
       (<- tick);
   }
   ```
-- After a pattern fallback, start the next statement on a fresh line aligned with the original binding. In `let (some _) := input | return done; tick;`, Lean treats `tick` as part of the fallback. Rocq treats it as the continuation.
+- After a pattern fallback, start the next statement on a fresh line aligned with the original binding. In `let (some _) := input | return done; tick;`, Lean treats `tick` as part of the fallback. Rocq treats it as the continuation. [Layout examples and results in both hosts](test/parity/layout)
 - Iteration must be finite. Open-ended ranges, `while` and `repeat` are unsupported.
 - Write the bind arrow as ASCII `<-`. The Lean arrow `←` is a lexer error in Rocq.
 - Expressions and helper names must make sense in both hosts. Lean metaprogramming, debugger statements and verification syntax are outside the shared subset. [Shared syntax coverage](test/parity/Coverage.md)

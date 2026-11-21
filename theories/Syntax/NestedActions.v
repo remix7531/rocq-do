@@ -161,7 +161,7 @@ Local Ltac2 restore_address scope hypothesis :=
   let (name, definition, _) := hypothesis in
   match definition with
   | Some value => lazy_match! value with
-    | @LocalState.read _ _ _ ?address _ (@controlFrame _ _ _ ?source _) =>
+    | @LocalState.snapshotAt _ _ _ ?address (@controlFrame _ _ _ ?source _) _ =>
         if Constr.equal source scope then
           match Constr.Unsafe.kind address with
           | Constr.Unsafe.Var location =>

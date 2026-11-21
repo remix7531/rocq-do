@@ -30,3 +30,11 @@ Definition memberZip (values : list nat) : nat :=
 .
 Example truncated : memberZip [7; 8; 9] = 41 := eq_refl.
 Example zero_rows : memberZip [] = 0 := eq_refl.
+
+Definition pair (x y : nat) := [x; y].
+Definition witnessedAt (x : nat) {xs : list nat} (_ : In x xs) := x.
+Definition collectionCalls (read : nat -> Trace nat) : Trace nat :=
+@CollectionCalls@
+.
+Definition traceRead (n : nat) : Trace nat := mkState (fun log => (n, log ++ [n])).
+Example call_order : runState (collectionCalls traceRead) [] = (10, [3; 4; 1; 2]) := eq_refl.

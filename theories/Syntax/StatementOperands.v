@@ -107,23 +107,74 @@ Ltac2 require_monadic () :=
   if monadic_block () then () else Control.zero Match_failure.
 
 (* Keep the address under a fresh name and give the source name to its loaded value. *)
-Local Ltac2 read_local frame name :=
-  let saved := Fresh.in_goal @location in
-  Std.rename [(name, saved)];
-  let address := Control.hyp saved in
-  let value := constr:(LocalState.read $address $frame) in
-  Std.pose (Some name) value.
+Local Ltac2 rec read_stack frame stack addresses :=
+  match addresses with
+  | [] => ()
+  | (name, saved) :: older =>
+    let address := Control.hyp saved in
+    lazy_match! Constr.type address with
+    | LocalState.Address ?tail ?value_type =>
+      let value := constr:(LocalState.snapshotAt $address $frame (@LocalState.cellValue $value_type $tail $stack)) in
+      Std.pose (Some name) value;
+      match older with
+      | [] => ()
+      | _ => read_stack frame constr:(@LocalState.olderCells $value_type $tail $stack) older
+      end
+    end
+  end.
+
+Local Ltac2 read_addresses frame addresses :=
+  let avoid := Fresh.Free.of_goal () in
+  let rec names avoid addresses :=
+    match addresses with
+    | [] => []
+    | name :: older =>
+      let (saved, avoid) := Fresh.next avoid @location in
+      (name, saved) :: names avoid older
+    end in
+  let renames := names avoid (List.rev addresses) in
+  Std.rename renames;
+  read_stack frame frame renames.
 
 Ltac2 read_cells frame :=
   let addresses := block_addresses () in
-  List.iter (read_local frame) addresses.
+  read_addresses frame addresses.
+
+Local Ltac2 rec keep_referenced_reads term :=
+  match Constr.Unsafe.kind term with
+  | Constr.Unsafe.LetIn binder value body =>
+    lazy_match! value with
+    | @LocalState.snapshotAt _ _ _ _ _ _ =>
+      let body := keep_referenced_reads body in
+      if Constr.Unsafe.noccurn 1 body then Constr.Unsafe.substnl [value] 0 body
+      else Constr.Unsafe.make (Constr.Unsafe.LetIn binder value body)
+    | _ => term
+    end
+  | _ => term
+  end.
 
 Ltac2 with_frame elaborate :=
   let name := Fresh.in_goal @frame in
-  Std.intro (Some name) None;
-  let frame := Control.hyp name in
-  read_cells frame;
-  elaborate ().
+  let addresses := block_addresses () in
+  match addresses with
+  | [] => Std.intro (Some name) None; elaborate ()
+  | _ =>
+    match Constr.Unsafe.kind (Std.eval_hnf (Control.goal ())) with
+    | Constr.Unsafe.Prod binder result =>
+      let operand := Constr.in_context name (Constr.Binder.type binder) (fun () =>
+        let frame := Control.hyp name in
+        Std.unify (Control.goal ()) (Constr.Unsafe.substnl [frame] 0 result);
+        read_addresses frame addresses;
+        elaborate ()) in
+      match Constr.Unsafe.kind operand with
+      | Constr.Unsafe.Lambda binder body =>
+        let value := Constr.Unsafe.make (Constr.Unsafe.Lambda binder (keep_referenced_reads body)) in
+        exact $value
+      | _ => Control.throw Assertion_failure
+      end
+    | _ => Control.throw_invalid_argument "A statement operand needs a state parameter."
+    end
+  end.
 
 Ltac2 elaborate_operand operand := with_frame (fun () =>
   Control.refine (fun () => Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
@@ -145,6 +196,13 @@ Local Ltac2 local_address operand :=
 
 Notation "'localAddress' x" := (ltac2:(local_address x))
   (at level 1, x at level 0, only parsing).
+
+Local Ltac2 rec resolve_slot () :=
+  lazy_match! goal with
+  | [ |- LocalState.Slot ?tail ?value (prod ?head ?rest) ] =>
+    if Constr.equal tail rest then exact (LocalState.newestSlot $tail $value)
+    else (apply (LocalState.earlierSlot $tail $value $rest $head); resolve_slot ())
+  end.
 
 Ltac2 assignment_targets operand :=
   let seen := { contents := [] } in
@@ -168,6 +226,7 @@ Ltac2 assignment_targets operand :=
         Control.throw_invalid_argument "A simultaneous assignment requires distinct targets."
       else ();
       seen.(contents) := target :: seen.(contents);
-      exact (BlockExecution.writeCell (localAddress $target))
+      exact (BlockExecution.writeCell (slot := ltac2:(first [resolve_slot () | typeclasses_eauto]))
+        (localAddress $target))
     end in
   build (Constr.pretype operand).

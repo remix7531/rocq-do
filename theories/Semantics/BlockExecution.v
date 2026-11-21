@@ -47,9 +47,9 @@ Definition forwardApplication {place State Result}
 Arguments forwardApplication {place State Result} & application.
 
 (* Operand elaboration reads only addresses introduced inside this block. *)
-Inductive BlockStart := blockStart.
+Inductive BlockStart : Set := blockStart.
 
-Inductive MonadicStart := monadicStart.
+Inductive MonadicStart : Set := monadicStart.
 
 Definition monadicBoundary (_ : Type) := monadicStart.
 

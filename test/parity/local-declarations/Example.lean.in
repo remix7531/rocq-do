@@ -26,3 +26,16 @@ private def fallbackExits : Nat :=
 private def inferredFunction : Nat :=
 @InferredFunction@
 #guard inferredFunction == 10
+
+class WitnessTag (P : Prop) where
+  tag : Nat
+instance (priority := high) (n : Nat) : WitnessTag (n = n) := { tag := 10 }
+instance (priority := low) (P : Prop) : WitnessTag P := { tag := 99 }
+def mark {P : Prop} [WitnessTag P] (_ : P) := WitnessTag.tag (P := P)
+abbrev countFor (_ : Nat) := Nat
+open Nat (succ)
+abbrev reflexive {A : Type} {x : A} : x = x := rfl
+
+def annotationSnapshot (input : Nat) : Nat :=
+@AnnotationSnapshot@
+#guard annotationSnapshot 2 == 25

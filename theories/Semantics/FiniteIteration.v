@@ -110,6 +110,25 @@ Definition steppedSource (first past stride : nat) (positive : 0 < stride)
     {F} (builder : CollectionBuilder F) :=
   buildStepped _ builder first past stride positive.
 
+Inductive CollectionDelimiter := loopBody | nextBinder.
+
+Record Delimited (delimiter : CollectionDelimiter) (A : Type) := endCollection { collectionValue : A }.
+Arguments endCollection delimiter {A} collectionValue.
+Arguments collectionValue delimiter {A} _.
+
+Definition delimitedSource {Builder Result} (delimiter : CollectionDelimiter)
+    (build : Builder -> Result) (builder : Builder) :=
+  endCollection delimiter (build builder).
+
+Definition listEnding {A F} (delimiter : CollectionDelimiter) (xs : list A)
+    (builder : CollectionBuilder F) := endCollection delimiter (listSource xs builder).
+
+Definition applyCollection {A B} (head : A) (arguments : A -> B) := arguments head.
+Arguments applyCollection {A B} & head arguments.
+
+Definition collectionArgument {A B C} (arg : A) (more : B -> C) (fn : A -> B) :=
+  more (fn arg).
+
 (* The witness refers to the collection evaluated at loop entry. Updates to a
    local used in that expression cannot change which collection it belongs to. *)
 Local Fixpoint members {A} (whole remaining : list A) :

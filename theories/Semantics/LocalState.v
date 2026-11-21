@@ -20,7 +20,9 @@ Class Slot (Tail Value State : Type) := {
   load : State -> Value;
   store : Value -> State -> State
 }.
-#[export] Hint Mode Slot + + + : typeclass_instances.
+(* The stack shape selects the slot. A later assignment can still determine
+   a type parameter of the stored value. *)
+#[export] Hint Mode Slot ! - ! : typeclass_instances.
 #[export] Instance newestSlot Tail Value : Slot Tail Value (Value * Tail) | 1 :=
   {| load := fun '(value, _) => value;
      store := fun value cells => (value, let '(_, tail) := cells in tail) |}.
@@ -33,3 +35,10 @@ Class Slot (Tail Value State : Type) := {
 Definition read {Tail Value State} (_ : Address Tail Value)
     {slot : Slot Tail Value State} (cells : State) : Value :=
   @load _ _ _ slot cells.
+
+Definition cellValue {Value Tail} (cells : Value * Tail) := let '(value, _) := cells in value.
+Definition olderCells {Value Tail} (cells : Value * Tail) := let '(_, tail) := cells in tail.
+
+(* The address and frame identify the snapshot when a forwarded callback
+   restores its writable names. *)
+Definition snapshotAt {Tail Value State} (_ : Address Tail Value) (_ : State) (value : Value) := value.

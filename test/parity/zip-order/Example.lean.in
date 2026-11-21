@@ -36,3 +36,13 @@ def memberZip (values : List Nat) : Nat :=
 
 #guard memberZip [7, 8, 9] == 41
 #guard memberZip [] == 0
+
+def pair (x y : Nat) := [x, y]
+def witnessedAt (x : Nat) {xs : List Nat} (_ : Membership.mem xs x) := x
+def collectionCalls (read : Nat -> Trace Nat) : Trace Nat :=
+@CollectionCalls@
+
+def traceRead (n : Nat) : Trace Nat := do
+  modify (fun log => log ++ [n])
+  return n
+#guard Id.run ((collectionCalls traceRead).run []) == (10, [3, 4, 1, 2])

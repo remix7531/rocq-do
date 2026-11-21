@@ -18,6 +18,10 @@ Module Type Identity.
   Parameter identity@{u} : forall A : Type@{u}, A -> A.
 End Identity.
 
+Module ReturnedIdentity <: Identity.
+  Definition identity@{u} (A : Type@{u}) (x : A) : A := Id.run do { return x; }.
+End ReturnedIdentity.
+
 Module LocalIdentity <: Identity.
   Definition identity@{u} (A : Type@{u}) (x : A) : A :=
     Id.run do { let mut cell := x; let observed := cell; cell := observed; return cell; }.

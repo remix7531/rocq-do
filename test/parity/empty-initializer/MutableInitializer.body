@@ -1,0 +1,7 @@
+Id.run do {
+  let mut xs := empty;
+  let mut step := identityFn;
+  step := advance;
+  for i in [0:3] do { xs := appendOne xs (step i); };
+  return total xs;
+}

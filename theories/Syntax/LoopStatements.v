@@ -13,33 +13,52 @@ From Ltac2 Require Import Ltac2.
    Natural number scopes on range endpoints are independent of the caller's
    arithmetic scope. *)
 Declare Custom Entry do_collection.
+Declare Custom Entry do_collection_arguments.
+Declare Custom Entry do_collection_delimiter.
 
-Notation "xs" := (listSource xs) (in custom do_collection at level 0, xs constr at level 0, only parsing).
+Notation "'do'" := loopBody (in custom do_collection_delimiter at level 0, only parsing).
+Notation "," := nextBinder (in custom do_collection_delimiter at level 0, only parsing).
 
-Notation "[ a : b ]" := (rangeSource a%nat b%nat)
-  (in custom do_collection at level 0, a constr at level 99, b constr at level 99, only parsing).
+Notation "'do'" := (listEnding loopBody) (in custom do_collection_arguments at level 0, only parsing).
+Notation "," := (listEnding nextBinder) (in custom do_collection_arguments at level 0, only parsing).
 
-Notation "[ : b ]" := (rangeSource 0 b%nat)
-  (in custom do_collection at level 0, b constr at level 99, only parsing).
+Local Set Warnings "-level-0-notation-not-closed".
+Local Set Warnings "-postfix-notation-not-level-1".
+Notation "arg more" := (collectionArgument arg more)
+  (in custom do_collection_arguments at level 0, arg constr at level 0,
+   more custom do_collection_arguments at level 0, only parsing).
 
-Notation "[ a : b : s ]" := (steppedSource a%nat b%nat s%nat ltac:(apply Nat.lt_0_succ))
+Notation "xs args" := (applyCollection xs args)
+  (in custom do_collection at level 0, xs constr at level 0,
+   args custom do_collection_arguments at level 0, only parsing).
+
+Notation "[ a : b ] sep" := (delimitedSource sep (rangeSource a%nat b%nat))
   (in custom do_collection at level 0, a constr at level 99, b constr at level 99,
-   s constr at level 200, only parsing).
+   sep custom do_collection_delimiter at level 0, only parsing).
 
-Notation "[ : b : s ]" := (steppedSource 0 b%nat s%nat ltac:(apply Nat.lt_0_succ))
-  (in custom do_collection at level 0, b constr at level 99, s constr at level 200, only parsing).
+Notation "[ : b ] sep" := (delimitedSource sep (rangeSource 0 b%nat))
+  (in custom do_collection at level 0, b constr at level 99,
+   sep custom do_collection_delimiter at level 0, only parsing).
+
+Local Ltac positive_stride :=
+  tryif apply Nat.lt_0_succ then idtac else fail "A finite range requires a provably positive nat stride.".
+
+Notation "[ a : b : s ] sep" := (delimitedSource sep (steppedSource a%nat b%nat s%nat ltac:(positive_stride)))
+  (in custom do_collection at level 0, a constr at level 99, b constr at level 99,
+   s constr at level 200, sep custom do_collection_delimiter at level 0, only parsing).
+
+Notation "[ : b : s ] sep" := (delimitedSource sep (steppedSource 0 b%nat s%nat ltac:(positive_stride)))
+  (in custom do_collection at level 0, b constr at level 99, s constr at level 200,
+   sep custom do_collection_delimiter at level 0, only parsing).
 
 Declare Custom Entry do_loop.
 Declare Custom Entry do_zip_tail.
 
-(* A name at the beginning of a notation requires level zero. *)
-Local Set Warnings "-level-0-notation-not-closed".
-
-Notation "i 'in' xs body" :=
-  (fun rest => withOperand (xs FiniteIteration.cursorBuilder)
+Notation "i 'in' xs '{' body '}'" :=
+  (fun rest => withOperand (collectionValue loopBody (xs FiniteIteration.cursorBuilder))
     (fun items => FiniteIteration.forCursor items (fun i => freshLocal (fun i : unit => tt) in body) rest))
   (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
-   body custom do_body at level 0, only parsing).
+   body custom do_statements at level 200, only parsing).
 
 Inductive Columns (place : BlockExecution.Place) (State Result : Type) : Type :=
 | lastColumn {A} (source : ActionSequencing.Initializer place State Result (Cursor A))
@@ -49,18 +68,18 @@ Inductive Columns (place : BlockExecution.Place) (State Result : Type) : Type :=
 Arguments lastColumn {place State Result A} & source body.
 Arguments moreColumns {place State Result A} & source tail.
 
-Local Notation "'columnOf' xs" :=
+Local Notation "'columnOf' delimiter xs" :=
   (ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
-    Constr.Pretype.pretype flags expected preterm:($preterm:xs FiniteIteration.cursorBuilder))))
-  (at level 1, xs at level 0, only parsing).
+    Constr.Pretype.pretype flags expected preterm:(collectionValue $preterm:delimiter ($preterm:xs FiniteIteration.cursorBuilder)))))
+  (at level 1, delimiter at level 0, xs at level 0, only parsing).
 
-Notation "j 'in' ys body" :=
-  (lastColumn (columnOf ys) (fun j => freshLocal (fun j : unit => tt) in body))
+Notation "j 'in' ys '{' body '}'" :=
+  (lastColumn (columnOf loopBody ys) (fun j => freshLocal (fun j : unit => tt) in body))
   (in custom do_zip_tail at level 0, j name, ys custom do_collection at level 0,
-   body custom do_body at level 0, only parsing).
+   body custom do_statements at level 200, only parsing).
 
-Notation "j 'in' ys , tail" :=
-  (moreColumns (columnOf ys) (fun j => freshLocal (fun j : unit => tt) in tail))
+Notation "j 'in' ys tail" :=
+  (moreColumns (columnOf nextBinder ys) (fun j => freshLocal (fun j : unit => tt) in tail))
   (in custom do_zip_tail at level 0, j name, ys custom do_collection at level 0,
    tail custom do_zip_tail at level 0, only parsing).
 
@@ -159,19 +178,19 @@ Local Ltac2 compile_zip () :=
       end
   end.
 
-Notation "i 'in' xs , tail" :=
+Notation "i 'in' xs tail" :=
   (fun rest => (ltac2:(compile_zip ()) :
-    ZipCommand rest (moreColumns (columnOf xs) (fun i => freshLocal (fun i : unit => tt) in tail))))
+    ZipCommand rest (moreColumns (columnOf nextBinder xs) (fun i => freshLocal (fun i : unit => tt) in tail))))
   (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
    tail custom do_zip_tail at level 0, only parsing).
 
-Notation "h : i 'in' xs body" :=
+Notation "h : i 'in' xs '{' body '}'" :=
   (fun rest => FiniteIteration.forMembersWithInitializer
     ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
-      Constr.Pretype.pretype flags expected preterm:($preterm:xs FiniteIteration.listBuilder)))
+      Constr.Pretype.pretype flags expected preterm:(collectionValue loopBody ($preterm:xs FiniteIteration.listBuilder))))
     (fun _ i h => freshLocal (fun i : unit => tt) in freshLocal (fun h : unit => tt) in body) rest)
   (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
-   body custom do_body at level 0, only parsing).
+   body custom do_statements at level 200, only parsing).
 
 Local Definition MemberZipCommand {place State Result A}
     (rest : BlockExecution.Command place State Result)
@@ -195,10 +214,10 @@ Local Ltac2 compile_member_zip () :=
     exact $program
   end.
 
-Notation "h : i 'in' xs , tail" :=
+Notation "h : i 'in' xs tail" :=
   (fun rest => (ltac2:(compile_member_zip ()) : MemberZipCommand rest
     ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
-      Constr.Pretype.pretype flags expected preterm:($preterm:xs FiniteIteration.listBuilder)))
+      Constr.Pretype.pretype flags expected preterm:(collectionValue nextBinder ($preterm:xs FiniteIteration.listBuilder))))
     (fun _ i h => freshLocal (fun i : unit => tt) in freshLocal (fun h : unit => tt) in tail)))
   (in custom do_loop at level 0, h name, i name, xs custom do_collection at level 0,
    tail custom do_zip_tail at level 0, only parsing).

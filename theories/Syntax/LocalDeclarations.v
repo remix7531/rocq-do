@@ -8,11 +8,23 @@ From Do.Semantics Require Import BranchSelection.
 From Do.Syntax Require Import StatementOperands Blocks ActionStatements BranchStatements.
 From Ltac2 Require Import Ltac2.
 
-(* Elaborate a function body under its parameter binders. Its mutable reads use
-   the snapshot from the declaration, including when the function is recursive. *)
-Local Definition atDeclaration {State Value} (cells : State) (operand : State -> Value) :=
-  operand cells.
-Arguments atDeclaration {State Value} & cells operand.
+(* The parameter types, result and body share the state at declaration. The
+   continuation can then use the function after writing different values. *)
+Local Notation "'withSnapshot' build" := (BlockExecution.pureLet (fun cells => cells) build)
+  (at level 1, build at level 0, only parsing).
+
+Local Definition snapshotAt {State Result} (cells : State) (value : let frame := cells in Result) := value.
+Arguments snapshotAt {State Result} & cells value.
+
+Local Ltac2 declaration_value value :=
+  let name := Fresh.in_goal @declarationState in
+  Std.intro (Some name) None;
+  StatementOperands.read_cells (Option.get (Control.hyp_value name));
+  Control.refine (fun () => Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+    (Constr.Pretype.expected_oftype (Control.goal ())) value).
+
+Local Notation "'inSnapshot' cells value" := (snapshotAt cells ltac2:(declaration_value value))
+  (at level 1, cells at level 0, value at level 0, only parsing).
 
 Notation "'let' x : T <- action ; rest" :=
   (BlockExecution.bindAtType (readOperand T) (fun _ => action)
@@ -268,8 +280,8 @@ Notation "'let' ctor ( nested x .. y ) a .. b source | fallback ; rest" :=
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' f b .. c : U := e ; rest" :=
-  (BlockExecution.pureLet (fun cells => fun b => .. (fun c => (atDeclaration cells (readOperand e) : U)) ..)
-    (fun f => rest))
+  (withSnapshot (fun cells => let f := fun b => .. (fun c =>
+    (inSnapshot cells e : inSnapshot cells U)) .. in rest))
   (in custom do_statement at level 200, f constr at level 0 as name, b constr at level 0 as pattern,
    c constr at level 0 as pattern,
    U constr at level 200, e constr at level 200, rest custom do_statements at level 200, only parsing).
@@ -278,41 +290,40 @@ Local Definition parameter {R} (T : Type) (body : T -> R) := body.
 
 Declare Custom Entry do_function_result.
 
-Notation ": U := e" := (fun cells => (atDeclaration cells (readOperand e) : U))
+Notation ": U := e" := (e : U)
   (in custom do_function_result at level 200, U constr at level 200, e constr at level 200, only parsing).
 
-Notation ":= e" := (readOperand e)
+Notation ":= e" := e
   (in custom do_function_result at level 200, e constr at level 200, only parsing).
 
 Notation "b .. c : U := e" :=
-  (fun cells => fun b => .. (fun c => (atDeclaration cells (readOperand e) : U)) ..)
+  (fun b => .. (fun c => (e : U)) ..)
   (in custom do_function_result at level 200, b closed binder, c closed binder,
    U constr at level 200, e constr at level 200, only parsing).
 
 Notation "b .. c := e" :=
-  (fun cells => fun b => .. (fun c => atDeclaration cells (readOperand e)) ..)
+  (fun b => .. (fun c => e) ..)
   (in custom do_function_result at level 200, b closed binder, c closed binder,
    e constr at level 200, only parsing).
 
 Notation "'let' f ( x : T ) result ; rest" :=
-  (BlockExecution.pureLet (fun cells => fun x : T => atDeclaration cells result)
-    (fun f => rest))
+  (withSnapshot (fun cells => let f := fun x : inSnapshot cells T => inSnapshot cells result in rest))
   (in custom do_statement at level 200, f constr at level 0 as name, x constr at level 0 as name,
    T constr at level 200, result custom do_function_result at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' f ( h x .. y : T ) result ; rest" :=
-  (BlockExecution.pureLet (fun cells => fun h : T => parameter T (fun x => ..
-    (parameter T (fun y => atDeclaration cells result)) ..))
-    (fun f => rest))
+  (withSnapshot (fun cells => let domain := inSnapshot cells T in
+    let f := fun h : domain => parameter domain (fun x => ..
+      (parameter domain (fun y => inSnapshot cells result)) ..) in rest))
   (in custom do_statement at level 200, f constr at level 0 as name, h constr at level 0 as name,
    x constr at level 0 as name, y constr at level 0 as name,
    T constr at level 200, result custom do_function_result at level 200,
    rest custom do_statements at level 200, only parsing).
 
 Notation "'let' 'rec' f ( x : T ) : U := e ; rest" :=
-  (BlockExecution.pureLet (fun cells => fix f (x : T) : U := atDeclaration cells (readOperand e))
-    (fun f => rest))
+  (withSnapshot (fun cells =>
+    let f := fix f (x : inSnapshot cells T) : inSnapshot cells U := inSnapshot cells e in rest))
   (in custom do_statement at level 200, f ident, x ident, T constr at level 200,
    U constr at level 200, e constr at level 200, rest custom do_statements at level 200,
    only parsing).
@@ -324,14 +335,14 @@ Notation "" := (fun _ => None) (in custom do_equations at level 0, only parsing)
 Notation "'|' p => rhs more" :=
   (MatchCases.firstMatch
     (fun value => patternScope match true, value with
-     | true, p => patternBody (MatchCases.matched (readOperand rhs)) | _, _ => None end)
+     | true, p => patternBody (MatchCases.matched rhs) | _, _ => None end)
     more)
   (in custom do_equations at level 1, p pattern at level 200, rhs constr at level 200,
    more custom do_equations at level 1, only parsing).
 
 (* Compile the clauses to a constructor tree. The guard checker then sees
    each recursive argument under the match that exposed its constructor. *)
-Local Ltac compile_equations choices cells :=
+Local Ltac compile_equations choices :=
   (* A later arm may already bind a smaller argument before an earlier arm
      tests its constructor. Keep that argument in the selected right side. *)
   let rec preserve_selected choice next :=
@@ -344,9 +355,9 @@ Local Ltac compile_equations choices cells :=
     | _ => next choice
     end in
   let rec select choice :=
-    let reduced := eval cbv beta iota zeta delta [MatchCases.firstMatch MatchCases.matched] in choice in
+    let reduced := eval cbv beta iota zeta delta [MatchCases.firstMatch MatchCases.matched snapshotAt] in choice in
     match reduced with
-    | Some ?operand => exact (operand cells)
+    | Some ?operand => exact operand
     | None => fail 1 "Nonexhaustive recursive equations."
     | context[match ?value with _ => _ end] =>
       is_var value;
@@ -365,35 +376,32 @@ Local Ltac compile_equations choices cells :=
     end in
   select choices.
 
-(* Resolve clause identifiers before introducing the snapshot and fixpoint binders. *)
-Local Definition recursiveEquations {State} (Arg Result : Type)
-    (choices : (Arg -> Result) -> Arg -> option (State -> Result))
-    (run : let arms := choices in State -> Arg -> Result) := run.
-Arguments recursiveEquations {State} & Arg Result choices run.
+Local Definition recursiveEquations (Arg Result : Type)
+    (choices : (Arg -> Result) -> Arg -> option Result)
+    (run : let arms := choices in Arg -> Result) := run.
+Arguments recursiveEquations & Arg Result choices run.
 
 Local Ltac fix_equations :=
   let arms := fresh "arms" in intro arms;
   let choices := eval unfold arms in arms in
-  let cells := fresh "cells" in intro cells;
   let recurse := fresh "recurse" in fix recurse 1;
   let arg := fresh "arg" in intro arg;
-  compile_equations constr:(choices recurse arg) cells.
+  compile_equations constr:(choices recurse arg).
 
 Notation "'let' 'rec' f : T -> U equations ; rest" :=
-  (BlockExecution.pureLet
-    (recursiveEquations T U (fun f => equations) ltac2:(ltac1:(fix_equations)))
-    (fun f => rest))
+  (withSnapshot (fun cells =>
+    let f := recursiveEquations (inSnapshot cells T) (inSnapshot cells U)
+      (fun f => inSnapshot cells equations) ltac2:(ltac1:(fix_equations)) in rest))
   (in custom do_statement at level 200, f ident, T constr at level 98, U constr at level 200,
    equations custom do_equations at level 1, rest custom do_statements at level 200, only parsing).
 
 Notation "'let' 'rec' f ( x : T ) : U := a , g ( y : V ) : W := b ; rest" :=
-  (BlockExecution.pureLet
-    (fun cells =>
-       (fix f (x : T) : U := atDeclaration cells (readOperand a)
-        with g (y : V) : W := atDeclaration cells (readOperand b) for f,
-        fix f (x : T) : U := atDeclaration cells (readOperand a)
-        with g (y : V) : W := atDeclaration cells (readOperand b) for g))
-    (fun functions => let '(f, g) := functions in rest))
+  (withSnapshot (fun cells =>
+     let '(f, g) :=
+       (fix f (x : inSnapshot cells T) : inSnapshot cells U := inSnapshot cells a
+        with g (y : inSnapshot cells V) : inSnapshot cells W := inSnapshot cells b for f,
+        fix f (x : inSnapshot cells T) : inSnapshot cells U := inSnapshot cells a
+        with g (y : inSnapshot cells V) : inSnapshot cells W := inSnapshot cells b for g) in rest))
   (in custom do_statement at level 200, f ident, g ident, x ident, y ident,
    T constr at level 200, U constr at level 200, V constr at level 200, W constr at level 200,
    a constr at level 200, b constr at level 200, rest custom do_statements at level 200, only parsing).

@@ -19,6 +19,16 @@ def observe (stop : Nat) := ((probe (fetch stop)).run).run []
 #guard match observe 0 with
   | (.ok 9, [1, 2, 3, 4, 5, 6, 7]) => true
   | _ => false
+
+class DecisionFlavor (T : Type) where
+  value : T
+instance : DecisionFlavor Bool := { value := false }
+instance : DecisionFlavor Prop := { value := True }
+def chooseFlag {T : Type} [d : DecisionFlavor T] : T := d.value
+instance : Decidable (chooseFlag : Prop) := isTrue True.intro
+def overloadedCondition : Nat :=
+@OverloadedCondition@
+#guard overloadedCondition == 1
 #guard match observe 2 with
   | (.error 2, [1, 2]) => true
   | _ => false
