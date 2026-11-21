@@ -32,6 +32,14 @@
  (theories Do Stdlib))
 
 (rule
+ (deps (glob_files_rec ../../../theories/*.vo))
+ (action
+  (with-stdout-to Poly1305.failed
+   (pipe-outputs
+    (with-stdin-from Poly1305.v (run rocq repl -q -Q ../../../theories Do))
+    (run awk -f %{dep:../../pinned-failures.awk})))))
+
+(rule
  (alias runtest-rocq)
  (deps Poly1305.vo)
  (action

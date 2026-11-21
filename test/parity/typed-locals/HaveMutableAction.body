@@ -1,0 +1,7 @@
+do {
+  let mut value <- fetch 1;
+  have _first : value = value := selfEq value;
+  value <- fetch (value + 1);
+  have : value = value := selfEq value;
+  return value;
+}

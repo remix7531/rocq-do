@@ -1,0 +1,14 @@
+-- SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+-- SPDX-License-Identifier: MIT
+
+inductive Shape : Bool -> Type where
+  | absent : Shape false
+  | present (n : Nat) : Shape true
+open Shape
+def checkPure (input : Shape true) : Nat :=
+@BODY@
+def checkAction (action : Option (Shape true)) : Option Nat :=
+@Action@
+#guard checkPure (present 8) == 8
+#guard checkAction (some (present 3)) == some 3
+#guard checkAction none == none

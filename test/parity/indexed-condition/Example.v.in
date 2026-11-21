@@ -1,0 +1,14 @@
+(* SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+   SPDX-License-Identifier: MIT *)
+
+From Do Require Import Notation.
+Inductive Shape : bool -> Type := absent : Shape false | present : nat -> Shape true.
+Definition checkPure (input : Shape true) : nat :=
+@BODY@
+.
+Definition checkAction (action : option (Shape true)) : option nat :=
+@Action@
+.
+Example pure_hit : checkPure (present 8) = 8 := eq_refl.
+Example action_hit : checkAction (Some (present 3)) = Some 3 := eq_refl.
+Example action_failure : checkAction None = None := eq_refl.

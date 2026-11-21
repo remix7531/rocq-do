@@ -14,6 +14,10 @@ def mutableInitializer : Nat :=
 @MutableInitializer@
 #guard mutableInitializer == 6
 
+def inferredJoin (choice : Bool) : Nat :=
+@InferredJoin@
+#guard (inferredJoin true, inferredJoin false) == (4, 3)
+
 def supply (x : A) := some x
 def unwrap (x : Option Nat) := x.getD 0
 def actionInitializer : Option Nat :=

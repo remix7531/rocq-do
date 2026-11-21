@@ -1,0 +1,7 @@
+Id.run do {
+  let mut flag := false;
+  flag := true;
+  let mut other := true;
+  for value in flags do { other := value; };
+  return 10 * readFlavor flag + readFlavor other + asCount other;
+}

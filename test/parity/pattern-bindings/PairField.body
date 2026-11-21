@@ -1,0 +1,4 @@
+do {
+  let some (x, y) <- source | return (<- fallback);
+  return 10 * x + y;
+}

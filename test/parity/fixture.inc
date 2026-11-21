@@ -20,6 +20,14 @@
  (deps Example.vo))
 
 (rule
+ (deps (glob_files_rec ../../../theories/*.vo))
+ (action
+  (with-stdout-to Example.failed
+   (pipe-outputs
+    (with-stdin-from Example.v (run rocq repl -q -Q ../../../theories Do))
+    (run awk -f %{dep:../../pinned-failures.awk})))))
+
+(rule
  (alias runtest)
  (deps (alias runtest-rocq) ../../lean-toolchain)
  (action (run sh %{dep:../check-lean.sh} %{bin:lean} %{dep:Example.lean})))

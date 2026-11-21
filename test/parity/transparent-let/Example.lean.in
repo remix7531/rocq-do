@@ -17,3 +17,42 @@ def withEvidence : Nat :=
 def abstractHave : Nat :=
 @AbstractHave@
 #guard abstractHave == 99
+
+class Flavor (flag : Bool) where
+  score : Nat
+instance (priority := low) (flag : Bool) : Flavor flag := { score := 1 }
+instance (priority := high) : Flavor true := { score := 2 }
+def readFlavor (flag : Bool) [Flavor flag] := Flavor.score (flag := flag)
+def mutableValue : Nat :=
+@MutableValue@
+#guard mutableValue == 2
+
+def writtenJoin (choice : Bool) : Nat :=
+@WrittenJoin@
+#guard (writtenJoin true, writtenJoin false) == (1, 1)
+
+def untouchedJoin (choice : Bool) : Nat :=
+@UntouchedJoin@
+#guard (untouchedJoin true, untouchedJoin false) == (21, 21)
+
+def asCount (b : Bool) : Nat := if b then 1 else 0
+def loopTypes (flags : List Bool) : Nat :=
+@LoopTypes@
+#guard loopTypes [] == 22
+#guard loopTypes [false] == 21
+#guard loopTypes [false,true] == 22
+def same (a b : Nat) := a == b
+def fallbackTypes : Prod Nat Nat :=
+@FallbackTypes@
+#guard fallbackTypes == (21, 21)
+
+def handlerTypes (action recover : Except Nat Unit) : Except Nat (Prod Nat Nat) :=
+@HandlerTypes@
+#guard (handlerTypes (.error 7) (.ok ())).toOption == some (2, 2)
+
+def callbackTypes {m : Type -> Type} [Monad m] (wrap : {A : Type} -> m A -> m A) (tick : m Unit) : m (Prod Nat Nat) :=
+@CallbackTypes@
+def replay {A} (body : Option A) : Option A := body >>= fun _ => body
+#guard callbackTypes (m := Option) replay (some ()) == some (2, 2)
+def replayState {A} (body : StateM Nat A) := body >>= fun _ => body
+#guard Id.run ((callbackTypes (m := StateM Nat) replayState (modify Nat.succ)).run 0) == ((2, 2), 2)

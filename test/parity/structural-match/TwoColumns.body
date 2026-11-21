@@ -1,0 +1,5 @@
+Id.run do {
+  match input, flag with
+  | present n, true => { return n; }
+  | present n, false => { return n + 1; };
+}

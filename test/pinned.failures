@@ -1,0 +1,69 @@
+== rocq/Extensions.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Assignment needs a mutable local in this block.))
+== rocq/Scope.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Assignment needs a mutable local in this block.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Assignment needs a mutable local in this block.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Assignment needs a mutable local in this block.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Cannot shadow mutable local in this block.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Cannot shadow mutable local in this block.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Cannot shadow mutable local in this block.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Cannot shadow mutable local x))
+The term "true" has type "bool" while it is expected to have type "nat".
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Assignment needs a mutable local in this block.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Assignment needs a mutable local in this block.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A do block that ends without a return needs a unit result.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A break needs an enclosing for loop.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A continue needs an enclosing for loop.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A finite range requires a provably positive nat stride.))
+Non exhaustive pattern-matching: no clause found for pattern None
+== parity/catch-patterns/Example.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Redundant do match alternative 2))
+== parity/exceptions/Example.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A finally block cannot return from the enclosing do block.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A finally block cannot return from the enclosing do block.))
+== parity/forwarding/Example.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Only the last source argument may contain a do<- callback.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A do<- callback requires a wrapping application in statement position.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A do<- wrapper must be polymorphic in the callback result.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(The do<- callback must be the last source argument.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(An ordinary wrapper argument cannot depend on the do<- result type.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A do<- callback parameter cannot depend on the wrapper result type.))
+== parity/indexed-assignment/Example.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Assignment needs a mutable local in this block.))
+== parity/monad-returns/Example.v
+Could not find an instance for "Monad.Monad ?T" in environment:
+The following term contains unresolved implicit arguments: More precisely: - ?Goal: Cannot infer an existential variable of type "nat" in environment:
+== parity/monad/Example.v
+The term "x" has type "bool" while it is expected to have type "nat".
+== parity/mutable-patterns/Example.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(A simultaneous assignment requires distinct targets.))
+== parity/nested-actions/Example.v
+The following term contains unresolved implicit arguments: More precisely: - ?m: Cannot infer an instance of type "Count" for the variable m in environment:
+== parity/pattern-bindings/Example.v
+Pattern "_" is redundant in this clause.
+Pattern "_" is redundant in this clause.
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Redundant do match alternative 2))
+Pattern "_" is redundant in this clause.
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Cannot shadow mutable local x))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Cannot shadow mutable local x))
+== parity/recursive-clauses/Example.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Expected a constructor in let pattern.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Nonexhaustive recursive equations.))
+Recursive definition of recurse is ill-formed. Recursive call to recurse has principal argument equal to "succ n" instead of "n".
+== parity/statement-operands/Example.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Nested actions require an eager application. Use an explicit let bind in the selected branch.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Nested actions require an eager application. Use an explicit let bind in the selected branch.))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Nested actions require an eager application. Use an explicit let bind in the selected branch.))
+== parity/stepped-range/Example.v
+Non exhaustive pattern-matching: no clause found for pattern None
+== parity/structural-match/Example.v
+Non exhaustive pattern-matching: no clause found for patterns present _, false
+Pattern "false" is redundant in this clause.
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Redundant do match alternative 3))
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Redundant do match alternative 4))
+== parity/transparent-let/Example.v
+Uncaught Ltac2 exception: Init.Invalid_argument (Init.Some message:(Cannot shadow mutable local in this block.))
+== parity/tree-recursion/Example.v
+Tactic failure:  Cannot find witness.
+== parity/zip-order/Example.v
+The variable x was not found in the current environment.

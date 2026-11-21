@@ -1,0 +1,5 @@
+Id.run do {
+  match input, flag with
+  | reorderedPresent n, true => { return n; }
+  | reorderedPresent n, false => { return n + 1; };
+}

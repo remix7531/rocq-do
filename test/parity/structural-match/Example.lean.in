@@ -37,3 +37,10 @@ def reorderedCatchAll (input : Reordered true) : Nat :=
 @ReorderedCatchAll@
 #guard indexedCatchAll (present 7) == 7
 #guard reorderedCatchAll (reorderedPresent 8) == 8
+
+def twoColumns (input : Payload true) (flag : Bool) : Nat :=
+@TwoColumns@
+def reorderedTwoColumns (input : Reordered true) (flag : Bool) : Nat :=
+@ReorderedTwoColumns@
+#guard (twoColumns (present 5) true, twoColumns (present 5) false) == (5, 6)
+#guard (reorderedTwoColumns (reorderedPresent 7) true, reorderedTwoColumns (reorderedPresent 7) false) == (7, 8)

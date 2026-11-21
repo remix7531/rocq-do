@@ -1,0 +1,7 @@
+Id.run do {
+  let mut flag := false;
+  flag := true;
+  let mut other := false;
+  if choice then { other := true; };
+  return 10 * readFlavor flag + readFlavor other;
+}

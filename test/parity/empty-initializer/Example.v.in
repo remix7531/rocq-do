@@ -19,6 +19,11 @@ Definition mutableInitializer : nat :=
 .
 Example inferred_from_assignment : mutableInitializer = 6 := eq_refl.
 
+Definition inferredJoin (choice : bool) : nat :=
+@InferredJoin@
+.
+Example inferred_at_join : (inferredJoin true, inferredJoin false) = (4, 3) := eq_refl.
+
 Abbreviation some := Some.
 Abbreviation none := None.
 Definition supply {A} (x : A) := Some x.

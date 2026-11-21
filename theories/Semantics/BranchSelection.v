@@ -11,6 +11,14 @@ From Stdlib.Classes Require Import DecidableClass.
 Definition wholeBranch {place State Result} (body : BlockExecution.Command place State Result) := body.
 Arguments wholeBranch {place State Result} & body.
 
+(* An unreachable constructor can leave the return type of its arm open.
+   Elaborate the fallback at the enclosing command type before the match. *)
+Definition withFallback {place State Result Value} (value : Value)
+    (fallback : unit -> Command place State Result)
+    (choose : Value -> (unit -> Command place State Result) -> Command place State Result) :=
+  choose value fallback.
+Arguments withFallback {place State Result Value} & value fallback choose.
+
 Definition propositionDecision (P : Prop) {decision : Decidable P} : {P} + {~ P} :=
   match Decidable_witness as flag return Decidable_witness = flag -> {P} + {~ P} with
   | true => fun proof => left (@Decidable_sound P decision proof)

@@ -5,6 +5,8 @@ let bytes hex =
   List.init (String.length hex / 2) (fun i ->
     Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2)))
 
+(* The author generated the 66 vectors in vectors.tsv. The one published
+   tag is the RFC vector asserted below. *)
 let check_vector line =
   match String.split_on_char '\t' line with
   | [key; message; tag] when String.length key = 64 && String.length tag = 32

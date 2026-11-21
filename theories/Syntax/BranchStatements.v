@@ -54,13 +54,15 @@ Notation "h : e 'then' '{' yes '}' no" :=
 
 Notation "'let' p := e 'then' '{' yes '}' no" :=
   (withOperand e
-    (fun value => patternScope match value with p => patternBody yes | _ => no end))
+    (fun value => withFallback value (fun _ => no) (fun candidate fallback =>
+      patternScope match candidate with p => patternBody yes | _ => fallback tt end)))
   (in custom do_condition at level 200, p pattern at level 200, e constr at level 200,
    yes custom do_statements at level 200, no custom do_else at level 1, only parsing).
 
 Notation "'let' p <- action 'then' '{' yes '}' no" :=
   (BlockExecution.bindBlock action
-    (fun value => patternScope match value with p => patternBody yes | _ => no end))
+    (fun value => withFallback value (fun _ => no) (fun candidate fallback =>
+      patternScope match candidate with p => patternBody yes | _ => fallback tt end)))
   (in custom do_condition at level 200, p pattern at level 200,
    action custom do_action_operand at level 0, yes custom do_statements at level 200,
    no custom do_else at level 1, only parsing).
@@ -68,6 +70,100 @@ Notation "'let' p <- action 'then' '{' yes '}' no" :=
 Notation "'if' branch ; next" := (next branch)
   (in custom do_statement at level 200, branch custom do_condition at level 200,
    next custom do_branch_tail at level 0, only parsing).
+
+Inductive BranchEffects := alternatives (yes no : Blocks.StraightLine).
+Inductive BranchTail := terminalBranch | continuedBranch.
+Declare Scope native_branch_scope.
+Delimit Scope native_branch_scope with native_branch.
+
+Local Ltac2 inspect source expected :=
+  constr:(let _ := Blocks.inspectStatements in ($preterm:source : $expected)).
+
+Local Ltac2 rec returns flow :=
+  lazy_match! (Std.eval_hnf flow) with
+  | Blocks.straightLine => true
+  | Blocks.writesLocal _ ?rest => returns rest
+  | _ => false
+  end.
+
+Local Ltac2 scoped_condition operand yes no :=
+  match Blocks.phase () with
+  | Some true => exact (alternatives $preterm:yes $preterm:no)
+  | Some false => eexact (if conditionValue $preterm:operand then $preterm:yes else $preterm:no)
+  | None =>
+    refine '(withOperand (conditionValue $preterm:operand) _);
+    let name := Fresh.in_goal @flag in
+    Std.intro (Some name) None;
+    let flag := Control.hyp name in
+    exact (if $flag then $preterm:yes else $preterm:no)
+  end.
+Local Notation "'scopedCondition' e yes no" := (ltac2:(scoped_condition e yes no))
+  (at level 1, e at level 0, yes at level 0, no at level 0, only parsing).
+Notation "e 'then' '{' yes '}' no" := (scopedCondition e (yes%native_statement) (no%native_statement))
+  (in custom do_condition at level 200, e constr at level 99, yes custom do_statements at level 200,
+   no custom do_else at level 1, only parsing) : native_branch_scope.
+Notation "" := (ltac2:(Blocks.scoped_fallthrough ()))
+  (in custom do_else at level 0, only parsing) : native_statement_scope.
+Notation "'else' '{' body '}'" := body%native_statement
+  (in custom do_else at level 0, body custom do_statements at level 200, only parsing) : native_statement_scope.
+
+Local Ltac2 tail_value next :=
+  lazy_match! goal with
+  | [ |- BranchTail ] => exact continuedBranch
+  | [ |- _ ] => Control.refine (fun () => Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+      (Constr.Pretype.expected_oftype (Control.goal ())) next)
+  end.
+Local Notation "'nativeTail' rest" := (ltac2:(tail_value rest))
+  (at level 1, rest at level 0, only parsing).
+Notation "rest" := (nativeTail rest%native_statement)
+  (in custom do_branch_tail at level 0, rest custom do_statement at level 200, only parsing) : native_branch_scope.
+Local Ltac2 tail_end () :=
+  lazy_match! goal with
+  | [ |- BranchTail ] => exact terminalBranch
+  | [ |- _ ] => match Blocks.phase () with
+    | Some true => exact Blocks.noContinuation
+    | Some false => Blocks.end_of_branch ()
+    | None => Control.throw Assertion_failure
+    end
+  end.
+Notation "" := (ltac2:(tail_end ())) (in custom do_branch_tail at level 0, only parsing) : native_branch_scope.
+
+Notation "" := wholeBranch
+  (in custom do_branch_tail at level 0, only parsing) : native_statement_scope.
+Notation "rest" := (BlockExecution.followBranch rest%native_statement)
+  (in custom do_branch_tail at level 0, rest custom do_statement at level 200, only parsing) : native_statement_scope.
+
+Local Ltac2 scoped_if branch next :=
+  match Blocks.phase () with
+  | None =>
+    lazy_match! (Std.eval_hnf (Control.goal ())) with
+    | BlockExecution.Command ?place ?state ?result =>
+      lazy_match! constr:(($preterm:next : BranchTail)) with
+      | terminalBranch => eexact (@wholeBranch $place $state $result $preterm:branch)
+      | continuedBranch => eexact (@BlockExecution.followBranch $place $state $result $preterm:next $preterm:branch)
+      end
+    end
+  | Some checking =>
+    let shape := inspect branch constr:(BranchEffects) in
+    lazy_match! (Std.eval_hnf shape) with
+    | alternatives ?yes ?no =>
+      if Bool.equal (returns yes) (returns no) then () else Control.zero Match_failure;
+      if checking then (
+        let tail := inspect next constr:(Blocks.StraightLine) in
+        let result := if returns yes then constr:(Blocks.straightLine) else
+          lazy_match! (Std.eval_hnf tail) with
+          | Blocks.noContinuation => constr:(Blocks.fallsThrough) | _ => tail end in
+        let names := List.rev (Blocks.written_locals no (Blocks.written_locals yes [])) in
+        let flow := Blocks.write_summary names result in exact $flow)
+      else if returns yes then eexact $preterm:branch
+      else Blocks.join_values (Blocks.live_writes yes no) branch next
+    end
+  end.
+Local Notation "'scopedIf' branch next" := (ltac2:(scoped_if branch next))
+  (at level 1, branch at level 0, next at level 0, only parsing).
+Notation "'if' branch ; next" := (scopedIf (branch%native_branch) (next%native_branch))
+  (in custom do_statement at level 200, branch custom do_condition at level 200,
+   next custom do_branch_tail at level 0, only parsing) : native_statement_scope.
 
 Declare Custom Entry do_unless.
 
@@ -79,8 +175,13 @@ Local Polymorphic Definition applyTest {Test place State Result}
     (test : Test) (resume : TestValue test -> BlockExecution.Command place State Result) := resume (knownTest test).
 Arguments applyTest {Test place State Result} & test resume.
 
+Local Ltac2 unless_condition () :=
+  let predicate := StatementOperands.notation_binder 0 in
+  with_operand_error (fun () => eexact (testValue $predicate : bool))
+    (fun () => eexact (if propositionDecision (testValue $predicate) then true else false)).
+
 Notation "'do' '{' body '}'" :=
-  (fun predicate => if conditionValue (testValue predicate) then ltac2:(Blocks.elaborate_fallthrough ()) else body)
+  (fun _ => if ltac2:(unless_condition ()) then ltac2:(Blocks.elaborate_fallthrough ()) else body)
   (in custom do_unless_arguments at level 0, body custom do_statements at level 200, only parsing).
 
 Local Set Warnings "-level-0-notation-not-closed".
@@ -231,9 +332,38 @@ Notation "e" := (e, tt)
 Notation "e , tail" := (e, tail)
   (in custom do_scrutinees at level 1, e constr at level 200, tail custom do_scrutinees at level 1, only parsing).
 
-Notation "'match' e , tail 'with' cases ; next" :=
-  (next (withOperand (e, tail) (exhaustive cases)))
-  (in custom do_statement at level 200, e constr at level 99, tail custom do_scrutinees at level 1,
+Notation "'match' e , f 'with' | p , q => '{' arm '}' ; next" :=
+  (next (withOperand (e, f) (fun values => let '(firstValue, secondValue) := values in
+    patternScope match firstValue, secondValue with p, q => patternBody arm end)))
+  (in custom do_statement at level 200, e constr at level 99, f constr at level 200,
+   p pattern at level 200, q pattern at level 200, arm custom do_statements at level 200,
+   next custom do_branch_tail at level 0, only parsing).
+
+Notation "'match' e , f 'with' | p , q => '{' a '}' | r , s => '{' b '}' ; next" :=
+  (next (withOperand (e, f) (fun values => let '(firstValue, secondValue) := values in
+    patternScope match firstValue, secondValue with p, q => patternBody a | r, s => patternBody b end)))
+  (in custom do_statement at level 200, e constr at level 99, f constr at level 200,
+   p pattern at level 200, q pattern at level 200, r pattern at level 200, s pattern at level 200,
+   a custom do_statements at level 200, b custom do_statements at level 200,
+   next custom do_branch_tail at level 0, only parsing).
+
+Local Notation "'pairCase' p , q => a 'then' more" :=
+  (MatchCases.firstMatch
+    (fun values => let '(firstValue, (secondValue, tt)) := values in
+      patternScope match true, firstValue, secondValue with
+      | true, p, q => patternBody (MatchCases.matched a) | _, _, _ => None end) more)
+  (at level 1, p pattern at level 200, q pattern at level 200, a at level 0, more at level 0, only parsing).
+
+Notation "'match' e , f 'with' | p , q => '{' a '}' | r , s => '{' b '}' more ; next" :=
+  (next (withOperand (e, (f, tt)) (exhaustive (pairCase p, q => a then (pairCase r, s => b then more)))))
+  (in custom do_statement at level 200, e constr at level 99, f constr at level 200,
+   p pattern at level 200, q pattern at level 200, r pattern at level 200, s pattern at level 200,
+   a custom do_statements at level 200, b custom do_statements at level 200,
+   more custom do_cases at level 1, next custom do_branch_tail at level 0, only parsing).
+
+Notation "'match' e , f , tail 'with' cases ; next" :=
+  (next (withOperand (e, (f, tail)) (exhaustive cases)))
+  (in custom do_statement at level 200, e constr at level 99, f constr at level 200, tail custom do_scrutinees at level 1,
    cases custom do_cases at level 1, next custom do_branch_tail at level 0, only parsing).
 
 Notation "'match' h : e 'with' | p => '{' a '}' | q => '{' b '}' ; next" :=
@@ -250,9 +380,9 @@ Notation "'match' ( 'dependent' := 'false' ) e 'with' cases ; next" :=
   (in custom do_statement at level 200, e constr at level 200, cases custom do_cases at level 1,
    next custom do_branch_tail at level 0, only parsing).
 
-Local Ltac2 motive_at motive value :=
+Local Ltac2 motive_at motive :=
   let motive := Constr.pretype motive in
-  let value := Constr.pretype value in
+  let value := StatementOperands.notation_binder 0 in
   match Constr.Unsafe.kind (Std.eval_hnf motive) with
   | Constr.Unsafe.Prod binder result =>
     Std.unify (Constr.type value) (Constr.Binder.type binder);
@@ -260,12 +390,12 @@ Local Ltac2 motive_at motive value :=
   | _ => Control.throw_invalid_argument "The match motive must be a product over the scrutinee."
   end.
 
-Local Notation "'motiveAt' motive value" := (ltac2:(motive_at motive value))
-  (at level 1, motive at level 0, value at level 0, only parsing).
+Local Notation "'motiveAt' motive" := (ltac2:(motive_at motive))
+  (at level 1, motive at level 0, only parsing).
 
 Notation "'match' ( 'dependent' := 'true' ) ( 'motive' := motive ) e 'with' | p => '{' a '}' | q => '{' b '}' ; next" :=
   (next (MatchCases.withContext (fun context =>
-    patternScope match e as value return MatchCases.atResult context (motiveAt motive value) with
+    patternScope match e as value return MatchCases.atResult context (motiveAt motive) with
     | p => patternBody a | q => patternBody b end)))
   (in custom do_statement at level 200, motive constr at level 200, e constr at level 200,
    p pattern at level 200, q pattern at level 200, a custom do_statements at level 200,

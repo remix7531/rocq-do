@@ -66,9 +66,17 @@ Local Ltac2 rec last_have hypotheses :=
 
 Abbreviation this := (ltac2:(last_have (List.rev (Control.hyps ())))) (only parsing).
 
+Local Ltac2 mark_have () :=
+  let value := StatementOperands.notation_binder 0 in exact (anonymousHave $value).
+
+Local Notation "'finishHave' rest" := (ltac2:(Blocks.finish_have rest))
+  (at level 1, rest at level 0, only parsing).
+
 Notation "'have' : T := e ; rest" :=
   (freshLocal (fun this : unit => tt) in
-    withOperand (e : T) (fun value => let last := anonymousHave value in rest))
+    let _ := ltac2:(Blocks.have_initializer preterm:($preterm:e : $preterm:T)) in
+    let value := ltac2:(Blocks.initial_value ()) in
+    finishHave (let _ := ltac2:(mark_have ()) in rest))
   (in custom do_statement at level 200, T constr at level 200, e constr at level 200,
    rest custom do_statements at level 200, only parsing).
 
@@ -90,9 +98,11 @@ Notation "e" := (ltac2:(Blocks.elaborate_return_operand e))
 Notation "'return' operand" := operand
   (in custom do_pattern_exit at level 200, operand custom do_pattern_return at level 0, only parsing).
 
-Notation "'break'" := BlockExecution.breakLoop (in custom do_pattern_exit at level 0, only parsing).
+Notation "'break'" := (ltac2:(Blocks.loop_exit preterm:(BlockExecution.breakLoop) "A break"))
+  (in custom do_pattern_exit at level 0, only parsing).
 
-Notation "'continue'" := BlockExecution.continueLoop (in custom do_pattern_exit at level 0, only parsing).
+Notation "'continue'" := (ltac2:(Blocks.loop_exit preterm:(BlockExecution.continueLoop) "A continue"))
+  (in custom do_pattern_exit at level 0, only parsing).
 
 Notation "action" := action
   (in custom do_pattern_exit at level 200, action custom do_action_operand at level 0, only parsing).
@@ -244,12 +254,28 @@ Local Notation "'patternResult' value => selected 'otherwise' fallback" :=
     (MatchCases.firstMatch (fun _ => MatchCases.matched fallback) (fun _ => None))))
   (at level 200, value name, selected at level 0, fallback at level 200, only parsing).
 
-Notation "'let' ctor x .. y source | fallback ; rest" :=
-  (ActionSequencing.withBinding source (patternResult value =>
+Notation "'let' ctor x .. y := e | fallback ; rest" :=
+  (withOperand e (patternResult value =>
     (selectConstructor value ctor (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None)
       otherwise fallback))
   (in custom do_statement at level 200, ctor constr at level 0, x constr at level 0 as pattern,
-   y constr at level 0 as pattern, source custom do_pattern_source at level 200,
+   y constr at level 0 as pattern, e constr at level 200,
+   fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
+
+Notation "'let' ctor x .. y <- action | fallback ; rest" :=
+  (BlockExecution.bindBlock action (patternResult value =>
+    (selectConstructor value ctor (fieldPattern x => .. (fieldPattern y => MatchCases.matched rest) ..) None)
+      otherwise fallback))
+  (in custom do_statement at level 200, ctor constr at level 0, x constr at level 0 as pattern,
+   y constr at level 0 as pattern, action custom do_action_operand at level 0,
+   fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
+
+Notation "'let' ctor ( x , y ) source | fallback ; rest" :=
+  (ActionSequencing.withBinding source (patternResult value =>
+    (selectConstructor value ctor (fieldPattern (x, y) => MatchCases.matched rest) None)
+      otherwise fallback))
+  (in custom do_statement at level 200, ctor constr at level 0,
+   x constr at level 0 as pattern, y pattern at level 200, source custom do_pattern_source at level 200,
    fallback custom do_pattern_exit at level 200, rest custom do_statements at level 200, only parsing).
 
 Notation "'let' ctor ( nested x .. y ) := e | fallback ; rest" :=
@@ -290,6 +316,12 @@ Notation "'let' f b .. c : U := e ; rest" :=
    c constr at level 0 as pattern,
    U constr at level 200, e constr at level 200, rest custom do_statements at level 200, only parsing).
 
+Notation "'let' f b .. c := e ; rest" :=
+  (freshLocal (fun f : unit => tt) in withSnapshot (fun cells =>
+    let f := fun b => .. (fun c => inSnapshot cells e) .. in rest))
+  (in custom do_statement at level 200, f constr at level 0 as name, b constr at level 0 as pattern,
+   c constr at level 0 as pattern, e constr at level 200, rest custom do_statements at level 200, only parsing).
+
 Local Definition parameter {R} (T : Type) (body : T -> R) := body.
 
 Declare Custom Entry do_function_result.
@@ -312,6 +344,25 @@ Notation "b .. c := e" :=
 
 Notation "'let' f ( x : T ) result ; rest" :=
   (withSnapshot (fun cells => let f := fun x : inSnapshot cells T => inSnapshot cells result in rest))
+  (in custom do_statement at level 200, f constr at level 0 as name, x constr at level 0 as name,
+   T constr at level 200, result custom do_function_result at level 200,
+   rest custom do_statements at level 200, only parsing).
+
+Polymorphic Record ImplicitFunction (ParameterType : Type) (Input : ParameterType -> Type)
+    (Output : forall parameter, Input parameter -> Type) :=
+  implicitFunction { invoke : forall parameter value, Output parameter value }.
+Arguments implicitFunction {ParameterType Input Output} & invoke.
+
+(* A notation-bound local has no implicit argument declaration in Rocq. The
+   coercion introduces the inferred parameter separately at each call. *)
+Polymorphic Definition inferParameter {ParameterType Input Output} {parameter : ParameterType}
+    (f : ImplicitFunction ParameterType Input Output) :=
+  @invoke ParameterType Input Output f parameter.
+#[warnings="-uniform-inheritance"] Coercion inferParameter : ImplicitFunction >-> Funclass.
+
+Notation "'let' f { x : T } result ; rest" :=
+  (freshLocal (fun f : unit => tt) in withSnapshot (fun cells =>
+    let f := implicitFunction (fun x : inSnapshot cells T => inSnapshot cells result) in rest))
   (in custom do_statement at level 200, f constr at level 0 as name, x constr at level 0 as name,
    T constr at level 200, result custom do_function_result at level 200,
    rest custom do_statements at level 200, only parsing).

@@ -35,7 +35,9 @@ Local Ltac2 rec active_operand hypotheses :=
   | [] => Control.zero Match_failure
   | (name, definition, ty) :: earlier =>
       match StatementOperands.block_mode definition with
-      | Some _ => Control.zero Match_failure
+      | Some true => Control.zero Match_failure
+      | Some false => Control.zero (Invalid_argument (Some (Message.of_string
+          "A nested action needs a monadic do block. Id.run do has a pure result.")))
       | None => lazy_match! ty with
       | OperandScope ?monad ?count => (monad, Control.hyp name, count)
       | _ => active_operand earlier

@@ -7,7 +7,7 @@
 
 (alias
  (name runtest)
- (deps (alias check-kernel)))
+ (deps (alias runtest-rocq)))
 
 (rule
  (alias check-kernel)
@@ -18,3 +18,15 @@
   (glob_files_rec parity/dune)
   (glob_files_rec parity/*.vo))
  (action (run sh %{dep:check-kernel.sh})))
+
+(rule
+ (deps
+  (glob_files rocq/*.failed)
+  (glob_files_rec parity/*.failed))
+ (action
+  (with-stdout-to pinned.failures.actual
+   (run sh %{dep:pinned-failures.sh}))))
+
+(rule
+ (alias runtest-rocq)
+ (action (diff pinned.failures pinned.failures.actual)))

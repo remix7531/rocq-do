@@ -1,0 +1,6 @@
+do {
+  let initial := true;
+  let mut flag := initial;
+  wrap (do<- { tick; });
+  return (readFlavor flag, readFlavor initial);
+}

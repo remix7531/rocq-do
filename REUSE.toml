@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
+# SPDX-License-Identifier: MIT
+
+version = 1
+
+# These files are spliced, generated or compared byte for byte, so they
+# cannot carry a header of their own. The author generated the 66 Poly1305
+# vectors in vectors.tsv, so none of them is copied from a third party.
+[[annotations]]
+path = [
+  "test/parity/**/*.body",
+  "test/**/*.failures",
+  "test/extraction/vectors.tsv",
+  "test/lean-toolchain",
+  "flake.lock",
+  "rocq-do.opam",
+  "rocq-do.opam.template",
+]
+SPDX-FileCopyrightText = "2026 remix7531 <remix7531@mailbox.org>"
+SPDX-License-Identifier = "MIT"

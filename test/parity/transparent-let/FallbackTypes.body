@@ -1,0 +1,8 @@
+Id.run do {
+  let initial := true;
+  let mut flag := false;
+  flag := initial;
+  let mut count := 0;
+  for i in [0:3] do { if same i 1 then { break; }; count := count + 1; };
+  return (10 * readFlavor flag + count, 10 * readFlavor initial + count);
+}

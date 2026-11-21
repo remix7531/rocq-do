@@ -1,0 +1,4 @@
+Id.run do {
+  if let present n := input then { return n; };
+  return 0;
+}

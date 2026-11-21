@@ -52,3 +52,19 @@ Definition annotationSnapshot (input : nat) : nat :=
 @AnnotationSnapshot@
 .
 Example typed_snapshot : annotationSnapshot 2 = 25 := eq_refl.
+
+Definition untypedFunction : nat :=
+@UntypedFunction@
+.
+Example inferred_parameters : untypedFunction = 6 := eq_refl.
+
+From ExtLib.Data.Monads Require Import OptionMonad.
+Definition implicitFunction : option (nat * bool) :=
+@ImplicitFunction@
+.
+Example inferred_twice : implicitFunction = Some (1, true) := eq_refl.
+
+Definition explicitFunction : option nat :=
+@ExplicitFunction@
+.
+Example explicit_parameter : explicitFunction = Some 1 := eq_refl.

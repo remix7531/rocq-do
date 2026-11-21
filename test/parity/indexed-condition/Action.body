@@ -1,0 +1,4 @@
+do {
+  if let present n <- action then { return n; };
+  return 0;
+}

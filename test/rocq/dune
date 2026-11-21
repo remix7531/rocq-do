@@ -9,5 +9,29 @@
  (name runtest)
  (deps Scope.vo Extensions.vo Elaboration.vo))
 
+(rule
+ (deps (glob_files_rec ../../theories/*.vo))
+ (action
+  (with-stdout-to Scope.failed
+   (pipe-outputs
+    (with-stdin-from Scope.v (run rocq repl -q -Q ../../theories Do))
+    (run awk -f %{dep:../pinned-failures.awk})))))
+
+(rule
+ (deps (glob_files_rec ../../theories/*.vo))
+ (action
+  (with-stdout-to Extensions.failed
+   (pipe-outputs
+    (with-stdin-from Extensions.v (run rocq repl -q -Q ../../theories Do))
+    (run awk -f %{dep:../pinned-failures.awk})))))
+
+(rule
+ (deps (glob_files_rec ../../theories/*.vo))
+ (action
+  (with-stdout-to Elaboration.failed
+   (pipe-outputs
+    (with-stdin-from Elaboration.v (run rocq repl -q -Q ../../theories Do))
+    (run awk -f %{dep:../pinned-failures.awk})))))
+
 (cram
  (deps (glob_files_rec ../../theories/*.vo)))

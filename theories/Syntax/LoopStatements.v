@@ -24,17 +24,17 @@ Notation "first '...=' last" := (closedRange first%nat last%nat)
 Notation "'do'" := loopBody (in custom do_collection_delimiter at level 0, only parsing).
 Notation "," := nextBinder (in custom do_collection_delimiter at level 0, only parsing).
 
-Local Notation "'collectionEnding' delimiter value" :=
-  (ltac2:(let source := Constr.pretype value in
+Local Notation "'collectionEnding' delimiter" :=
+  (ltac2:(let source := StatementOperands.notation_binder 0 in
     lazy_match! Constr.type source with
     | ClosedRange => Control.refine (fun () => open_constr:(closedEnding $preterm:delimiter $source))
     | _ => Control.refine (fun () => open_constr:(listEnding $preterm:delimiter $source))
     end))
-  (at level 1, delimiter at level 0, value at level 0, only parsing).
+  (at level 1, delimiter at level 0, only parsing).
 
-Notation "'do'" := (fun source => collectionEnding loopBody source)
+Notation "'do'" := (fun _ => collectionEnding loopBody)
   (in custom do_collection_arguments at level 0, only parsing).
-Notation "," := (fun source => collectionEnding nextBinder source)
+Notation "," := (fun _ => collectionEnding nextBinder)
   (in custom do_collection_arguments at level 0, only parsing).
 
 Local Set Warnings "-level-0-notation-not-closed".
@@ -325,3 +325,109 @@ Notation "h : i 'in' xs tail" :=
 Notation "'for' loop ; rest" := (FiniteIteration.loopThen loop rest)
   (in custom do_statement at level 200, loop custom do_loop at level 0,
    rest custom do_statements at level 200, only parsing).
+
+Declare Scope native_loop_scope.
+Delimit Scope native_loop_scope with native_loop.
+Local Definition loopContext (_ : BlockExecution.Place) (_ _ : Type) := tt.
+Local Ltac2 rec loop_context hypotheses :=
+  match hypotheses with
+  | [] => Control.throw_invalid_argument "Missing loop context."
+  | (_,Some term,_) :: earlier =>
+    lazy_match! term with
+    | loopContext ?place ?state ?result => (place,state,result)
+    | _ => loop_context earlier end
+  | _ :: earlier => loop_context earlier
+  end.
+
+Local Ltac2 prepare_cursor operand :=
+  match Blocks.phase () with
+  | Some true => exact tt
+  | Some false => Control.refine (fun () =>
+      Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+        Constr.Pretype.expected_without_type_constraint operand)
+  | None =>
+    let (place,state,result) := loop_context (List.rev (Control.hyps ())) in
+    eexact ((ltac2:(NestedActions.elaborate_proof_initializer (fun flags expected =>
+      Constr.Pretype.pretype flags expected operand))) : ActionSequencing.Initializer $place $state $result (Cursor _))
+  end.
+
+Local Ltac2 compile_row body :=
+  let index := match List.rev (Control.hyps ()) with
+    | (name,Some _,_) :: _ => name
+    | _ => Control.throw_invalid_argument "Missing loop binder."
+    end in
+  match Blocks.phase () with
+  | Some true => eexact $preterm:body
+  | Some false =>
+    let cursor := StatementOperands.notation_binder 1 in
+    lazy_match! (Std.eval_hnf (Constr.type cursor)) with
+    | Cursor ?element =>
+      let names := Blocks.branch_outputs (List.rev (Control.hyps ())) in
+      let initial := List.fold_right (fun name tail => let v := Control.hyp name in constr:(($v,$tail)))
+        names constr:(tt) in
+      let state := Constr.type initial in
+      Std.rename [(index,Fresh.in_goal @pendingIndex)];
+      let step := Constr.in_context index element (fun () =>
+        let frame := Fresh.in_goal @carried in
+        let row := Constr.in_context frame state (fun () =>
+          Std.unify (Control.goal ()) state;
+          Blocks.restore_join names (Control.hyp frame);
+          Control.refine (fun () => Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+            (Constr.Pretype.expected_oftype (Control.goal ())) body)) in
+        exact $row) in
+      exact (@traverseCursor $element $state $state (fun item carried next _ => next ($step item carried))
+        $cursor $initial (fun final => final))
+    end
+  | None =>
+    let source := StatementOperands.notation_binder 1 in
+    lazy_match! Constr.type source with
+    | ActionSequencing.Initializer _ ?state ?result (Cursor ?element) =>
+      Std.rename [(index,Fresh.in_goal @pendingIndex)];
+      let row := Constr.in_context index element (fun () =>
+        Std.unify (Control.goal ()) constr:(BlockExecution.Command BlockExecution.Iterating $state $result);
+        Control.refine (fun () => Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+          (Constr.Pretype.expected_oftype (Control.goal ())) body)) in
+      eexact (fun rest => ActionSequencing.withInitializer $source (fun cursor => forCursor cursor $row rest))
+    end
+  end.
+
+Local Notation "'prepareCursor' value" := (ltac2:(prepare_cursor value))
+  (at level 1, value at level 0, only parsing).
+Local Notation "'compileRow' body" := (ltac2:(compile_row body))
+  (at level 1, body at level 0, only parsing).
+Notation "i 'in' xs '{' body '}'" :=
+  (freshSourceName (fun i : unit => tt) in
+   let _ := prepareCursor (collectionValue loopBody (xs cursorBuilder)) in
+   let i := tt in compileRow body%native_statement)
+  (in custom do_loop at level 0, i name, xs custom do_collection at level 0,
+   body custom do_statements at level 200, only parsing) : native_loop_scope.
+
+Local Ltac2 rec simple_iteration flow :=
+  lazy_match! (Std.eval_hnf flow) with
+  | Blocks.writesLocal _ ?rest => simple_iteration rest
+  | Blocks.fallsThrough => ()
+  | _ => Control.zero Match_failure
+  end.
+
+Local Ltac2 scoped_loop loop rest :=
+  match Blocks.phase () with
+  | None => lazy_match! (Std.eval_hnf (Control.goal ())) with
+    | BlockExecution.Command ?place ?state ?result =>
+      eexact (@loopThen $place $state $result
+        (let _ := loopContext $place $state $result in $preterm:loop) $preterm:rest)
+    end
+  | Some checking =>
+    let flow := constr:(let _ := Blocks.inspectStatements in ($preterm:loop : Blocks.StraightLine)) in
+    simple_iteration flow;
+    let changed := Blocks.written_locals flow [] in
+    if Blocks.untouched_owner changed (List.rev (Control.hyps ())) then () else Control.zero Match_failure;
+    if checking then (
+      let tail := constr:(($preterm:rest : Blocks.StraightLine)) in
+      let shape := Blocks.write_summary (List.rev changed) tail in exact $shape)
+    else Blocks.join_values (Blocks.live_writes flow constr:(Blocks.fallsThrough)) loop rest
+  end.
+Local Notation "'scopedLoop' loop rest" := (ltac2:(scoped_loop loop rest))
+  (at level 1, loop at level 0, rest at level 0, only parsing).
+Notation "'for' loop ; rest" := (scopedLoop (loop%native_loop) (rest%native_statement))
+  (in custom do_statement at level 200, loop custom do_loop at level 0,
+   rest custom do_statements at level 200, only parsing) : native_statement_scope.

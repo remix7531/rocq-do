@@ -10,7 +10,7 @@ Declare Custom Entry do_implicit_return.
 Local Notation "'implicitBody' body" :=
   (ltac2:(lazy_match! goal with
     | [ |- BlockExecution.Command _ _ ?result ] =>
-      exact (let boundary := BlockExecution.monadicBoundary $result in $preterm:body)
+      exact (let _ := BlockExecution.monadicBoundary $result in $preterm:body)
     end))
   (at level 1, body at level 0, only parsing).
 

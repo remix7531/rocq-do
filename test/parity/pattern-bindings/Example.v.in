@@ -18,6 +18,12 @@ Example indexed_error : indexedField None = None := eq_refl.
 Import ListNotations.
 
 Abbreviation some := Some.
+Definition pairField (source : option (option (nat * nat))) (fallback : option nat) : option nat :=
+@PairField@
+.
+Example pair_field_hit : pairField (Some (Some (2, 3))) None = Some 23 := eq_refl.
+Example pair_field_miss : pairField (Some None) (Some 7) = Some 7 := eq_refl.
+Example pair_field_error : pairField None (Some 7) = None := eq_refl.
 
 Inductive Adjustment := rebate (credit debit : nat) | unavailable.
 

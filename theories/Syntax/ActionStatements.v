@@ -134,12 +134,33 @@ Notation "rest" := (ltac2:(lazy_match! goal with
   end))
   (in custom do_action_tail at level 0, rest custom do_statement at level 200, only parsing).
 
+(* The operand is an action of the block monad whose result is not unit when
+   it is rejected as a statement and accepted at an open result type. *)
+Local Ltac2 discards_result operand :=
+  Control.once (fun () => Control.plus (fun () =>
+    lazy_match! goal with
+    | [ |- ActionSequencing.StatementAction _ ?state ?monad _ ?expected ] =>
+      lazy_match! (Std.eval_hnf expected) with unit => () end;
+      let frame := Fresh.in_goal @frame in
+      let value := open_constr:(_ : Type) in
+      let _ := Constr.in_context frame state (fun () =>
+        StatementOperands.read_cells (Control.hyp frame);
+        let action := Constr.Pretype.pretype Constr.Pretype.Flags.open_constr_flags_with_tc
+          (Constr.Pretype.expected_oftype constr:($monad $value)) operand in exact $action) in
+      true
+    end) (fun _ => false)).
+
 Local Ltac2 statement_action operand :=
   StatementOperands.require_monadic ();
-  first [ apply ActionSequencing.ordinary; NestedActions.elaborate_action operand
-        | apply ActionSequencing.forwarded; apply ActionSequencing.initializedTerminal;
-          NestedActions.elaborate_initializer operand
-        | apply ActionSequencing.forwarded; ForwardedActions.elaborate_wrapper operand ].
+  Control.once (fun () => Control.plus (fun () =>
+    first [ apply ActionSequencing.ordinary; NestedActions.elaborate_action operand
+          | apply ActionSequencing.forwarded; apply ActionSequencing.initializedTerminal;
+            NestedActions.elaborate_initializer operand
+          | apply ActionSequencing.forwarded; ForwardedActions.elaborate_wrapper operand ])
+    (fun error =>
+      if discards_result operand then Control.zero (Invalid_argument (Some (Message.of_string
+        "A statement action must return unit. Discard another result with let _ <- action.")))
+      else Control.zero error)).
 
 Local Ltac2 elaborate_statement operand after :=
   let target := Control.goal () in

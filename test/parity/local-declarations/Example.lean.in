@@ -39,3 +39,15 @@ abbrev reflexive {A : Type} {x : A} : x = x := rfl
 def annotationSnapshot (input : Nat) : Nat :=
 @AnnotationSnapshot@
 #guard annotationSnapshot 2 == 25
+
+def untypedFunction : Nat :=
+@UntypedFunction@
+#guard untypedFunction == 6
+
+def implicitFunction : Option (Prod Nat Bool) :=
+@ImplicitFunction@
+#guard implicitFunction == some (1, true)
+
+def explicitFunction : Option Nat :=
+@ExplicitFunction@
+#guard explicitFunction == some 1

@@ -1,0 +1,4 @@
+do {
+  let identity (T : Type) (x : T) : T := x;
+  return identity Count 1;
+}

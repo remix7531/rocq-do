@@ -1,0 +1,7 @@
+Id.run do {
+  let mut total := n;
+  have _before : total = total := selfEq total;
+  total := total + 1;
+  have _after : total = total := selfEq total;
+  return total;
+}

@@ -6,6 +6,12 @@ inductive Adjustment where
   | unavailable
 open Adjustment
 
+def pairField (source : Option (Option (Prod Nat Nat))) (fallback : Option Nat) : Option Nat :=
+@PairField@
+#guard pairField (some (some (2, 3))) none == some 23
+#guard pairField (some none) (some 7) == some 7
+#guard pairField none (some 7) == none
+
 structure Witness (n : Nat) where
 def indexOf {n} (_ : Witness n) := n
 inductive Packet where

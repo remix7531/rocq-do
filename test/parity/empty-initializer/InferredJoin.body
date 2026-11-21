@@ -1,0 +1,7 @@
+Id.run do {
+  let mut xs := empty;
+  let mut step := identityFn;
+  if choice then { step := advance; };
+  xs := appendOne xs (step 3);
+  return total xs;
+}

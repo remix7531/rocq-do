@@ -1,0 +1,6 @@
+do {
+  let initial := true;
+  let mut flag := initial;
+  try { action; } catch _ => { recover; };
+  return (readFlavor flag, readFlavor initial);
+}

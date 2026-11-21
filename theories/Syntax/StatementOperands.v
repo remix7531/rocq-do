@@ -8,6 +8,18 @@ Ltac2 with_operand_error ordinary alternative :=
   Control.once (fun () => Control.plus
     ordinary (fun error => Control.plus alternative (fun _ => Control.zero error))).
 
+(* A user variable can carry any name, so a notation finds its own binder by
+   position. The argument counts the binders declared after it. *)
+Ltac2 notation_binder later :=
+  match List.skipn later (List.rev (Control.hyps ())) with
+  | (name, _, _) :: _ => Control.hyp name
+  | [] => Control.throw_invalid_argument "Missing notation binder."
+  end.
+
+(* The reserved name is a source name that is about to be introduced again. *)
+Ltac2 fresh_beside reserved hint :=
+  Fresh.fresh (Fresh.Free.union (Fresh.Free.of_goal ()) (Fresh.Free.of_ids [reserved])) hint.
+
 Ltac2 block_mode definition :=
   match definition with
   | None => None

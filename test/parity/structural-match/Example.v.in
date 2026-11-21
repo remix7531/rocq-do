@@ -45,6 +45,22 @@ Example reorderedCatchAllValue : reorderedCatchAll (reorderedPresent 8) = 8 := e
 Print Assumptions indexedCatchAllValue.
 Print Assumptions reorderedCatchAllValue.
 
+Definition twoColumns (input : Payload true) (flag : bool) : nat :=
+@TwoColumns@
+.
+Definition reorderedTwoColumns (input : Reordered true) (flag : bool) : nat :=
+@ReorderedTwoColumns@
+.
+Example twoColumnValues : (twoColumns (present 5) true, twoColumns (present 5) false) = (5, 6) := eq_refl.
+Example reorderedColumnValues :
+  (reorderedTwoColumns (reorderedPresent 7) true, reorderedTwoColumns (reorderedPresent 7) false) = (7, 8) := eq_refl.
+Print Assumptions twoColumnValues.
+Print Assumptions reorderedColumnValues.
+
+Fail Definition missingFlag (input : Payload true) (flag : bool) : nat := Id.run do {
+  match input, flag with | present n, true => { return n; };
+}.
+
 Fail Definition misspelled (input : bool) : nat := Id.run do {
   match input with | treu => { return 1; } | false => { return 2; };
 }.

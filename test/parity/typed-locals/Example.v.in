@@ -29,3 +29,20 @@ Definition anonymousHave (n : nat) : nat :=
 @AnonymousHave@
 .
 Example second_have : anonymousHave 2 = 5 := eq_refl.
+
+Definition selfEq {A} (value : A) : value = value := eq_refl.
+Definition haveMutable (n : nat) : nat :=
+@HaveMutable@
+.
+Example have_about_mutable : haveMutable 3 = 4 := eq_refl.
+
+Definition haveMutableAction (fetch : nat -> Logged nat) : Logged nat :=
+@HaveMutableAction@
+.
+Example have_about_bound_mutable :
+  runState (unEitherT (haveMutableAction (fetchAt 0))) [] = (inr 2, [1; 2]) := eq_refl.
+
+Definition haveMutableLoop (n : nat) : nat :=
+@HaveMutableLoop@
+.
+Example have_in_loop : haveMutableLoop 4 = 6 := eq_refl.

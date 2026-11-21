@@ -1,0 +1,8 @@
+Id.run do {
+  let mut total := 0;
+  for i in [0:n] do {
+    have _step : total + i = total + i := selfEq (total + i);
+    total := total + i;
+  };
+  return total;
+}

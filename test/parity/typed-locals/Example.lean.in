@@ -23,3 +23,16 @@ def identityBind (n : Nat) : Nat :=
 def anonymousHave (n : Nat) : Nat :=
 @AnonymousHave@
 #guard anonymousHave 2 == 5
+
+theorem selfEq {A : Sort u} (value : A) : value = value := rfl
+def haveMutable (n : Nat) : Nat :=
+@HaveMutable@
+#guard haveMutable 3 == 4
+
+def haveMutableAction (fetch : Nat -> Logged Nat) : Logged Nat :=
+@HaveMutableAction@
+example : Id.run (((haveMutableAction (fetchAt 0)).run).run []) = (.ok 2, [1, 2]) := rfl
+
+def haveMutableLoop (n : Nat) : Nat :=
+@HaveMutableLoop@
+#guard haveMutableLoop 4 == 6

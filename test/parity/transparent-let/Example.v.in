@@ -20,3 +20,62 @@ Definition abstractHave : nat :=
 @AbstractHave@
 .
 Example opaque_during_elaboration : abstractHave = 99 := eq_refl.
+
+Class Flavor (flag : bool) := score : nat.
+#[local] Instance anyFlavor flag : Flavor flag | 100 := 1.
+#[local] Instance trueFlavor : Flavor true | 1 := 2.
+Definition readFlavor flag {instance : Flavor flag} := @score flag instance.
+Definition mutableValue : nat :=
+@MutableValue@
+.
+Example mutable_value : mutableValue = 2 := eq_refl.
+
+Definition writtenJoin (choice : bool) : nat :=
+@WrittenJoin@
+.
+Example written_join : (writtenJoin true, writtenJoin false) = (1, 1) := eq_refl.
+
+Definition untouchedJoin (choice : bool) : nat :=
+@UntouchedJoin@
+.
+Example untouched_join : (untouchedJoin true, untouchedJoin false) = (21, 21) := eq_refl.
+
+Definition asCount (b : bool) := if b then 1 else 0.
+Definition loopTypes (flags : list bool) : nat :=
+@LoopTypes@
+.
+Example empty_loop : loopTypes nil = 22 := eq_refl.
+Example changes_in_loop : loopTypes (cons false nil) = 21 := eq_refl.
+Example changes_again : loopTypes (cons false (cons true nil)) = 22 := eq_refl.
+Definition same := Nat.eqb.
+Definition fallbackTypes : (nat * nat)%type :=
+@FallbackTypes@
+.
+Example fallback_instances : fallbackTypes = (11, 21) := eq_refl.
+Fail Definition shadowingIndex (flags : list bool) : nat := Id.run do {
+  let mut flag := true;
+  let mut count := 0;
+  for flag in flags do { count := count + 1; };
+  return count;
+}.
+
+From ExtLib.Structures Require Import Monad.
+From ExtLib.Data.Monads Require Import EitherMonad OptionMonad StateMonad.
+Definition handlerTypes (action recover : nat + unit) : nat + (nat * nat)%type :=
+@HandlerTypes@
+.
+Example handler_instances : handlerTypes (inl 7) (inr tt) = inr (1, 2) := eq_refl.
+
+Section Callback.
+Context {M : Type -> Type} {ops : Monad M}.
+Variable wrap : forall {A}, M A -> M A.
+Variable tick : M unit.
+Definition callbackTypes : M (nat * nat)%type :=
+@CallbackTypes@
+.
+End Callback.
+Definition replay {A} (body : option A) : option A := bind body (fun _ => body).
+Example callback_instances : callbackTypes (@replay) (Some tt) = Some (1, 2) := eq_refl.
+Definition tickState : state nat unit := mkState (fun count => (tt, S count)).
+Definition replayState {A} (body : state nat A) := bind body (fun _ => body).
+Example callback_runs_twice : runState (callbackTypes (@replayState) tickState) 0 = ((1, 2), 2) := eq_refl.

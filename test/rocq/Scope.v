@@ -125,6 +125,18 @@ Fail Definition missing_return : nat := Id.run do { let x := 0; }.
 Fail Definition outside_break : nat := Id.run do { break; }.
 Fail Definition outside_continue : nat := Id.run do { if true then { continue; }; return 0; }.
 
+Definition runtime_stride (n : nat) : nat := Id.run do {
+  let mut total := 0;
+  for i in [0:10:1 + n] do { total := total + i; };
+  return total;
+}.
+Example stride_of_three : runtime_stride 2 = 18 := eq_refl.
+Example stride_of_one : runtime_stride 0 = 45 := eq_refl.
+Fail Definition unknown_stride (n : nat) : nat := Id.run do {
+  for _ in [0:10:n] do { };
+  return 0;
+}.
+
 Definition nested_exits (stop : bool) : nat := Id.run do {
   let mut count : nat := 0;
   for _ in [0:3] do {
@@ -152,5 +164,79 @@ Example second_pattern : pattern_result (Some None) = 2 := eq_refl.
 Fail Definition missing_case (x : option nat) : nat := Id.run do {
   match x with | Some n => { return n; };
 }.
+
+(* A user variable may carry the name of any binder the notation introduces
+   for itself. The marked type turns a captured name into a type error. *)
+From ExtLib.Data.Monads Require Import OptionMonad EitherMonad.
+Inductive Marked := marked (n : nat).
+Definition unmark (m : Marked) := match m with marked n => n end.
+Definition stop (n : nat) : nat + unit := inl n.
+
+Definition internal_names_pure
+    (boundary phase source signature flag target predicate value : Marked) : nat := Id.run do {
+  let mut total := unmark boundary;
+  let entry := unmark phase;
+  for item in [0:2] do {
+    if Nat.eqb item 5 then { break; };
+    if Nat.eqb item 0 then { total := total + unmark flag; } else { total := total + unmark target; };
+  };
+  unless (Nat.eqb total 0) do { total := total + unmark predicate; };
+  if Nat.eqb entry 0 then { total := 0; } else { total := total + unmark source; };
+  have : nat := unmark signature;
+  return total + this + unmark value;
+}.
+Example parameters_named_like_binders :
+  internal_names_pure (marked 1) (marked 2) (marked 4) (marked 8) (marked 16) (marked 32)
+    (marked 64) (marked 128) = 253 := eq_refl.
+
+Definition internal_names_native (boundary phase source target : Marked) : nat := Id.run do {
+  let mut total := unmark boundary;
+  if Nat.eqb total 0 then { total := unmark target; } else { total := total + unmark target; };
+  for item in [0:unmark source] do { total := total + unmark phase; };
+  return total + unmark source;
+}.
+Example native_parameters_named_like_binders :
+  internal_names_native (marked 1) (marked 2) (marked 3) (marked 8) = 18 := eq_refl.
+
+Definition internal_names_loop (count : nat) : nat := Id.run do {
+  let mut total := 0;
+  for item in [0:count] do {
+    let capturedInput := item + 1;
+    let resume := capturedInput + 1;
+    let entry := resume + 1;
+    let mut captured := entry;
+    captured := captured + 1;
+    if Nat.eqb item 7 then { break; };
+    have last : nat := captured;
+    total := total + last;
+  };
+  return total;
+}.
+Example locals_named_like_fresh_names : internal_names_loop 3 = 15 := eq_refl.
+
+Definition internal_names_action (boundary phase source flag target predicate : Marked) : option nat := do {
+  let capturedInput <- Some (unmark boundary);
+  let resume := capturedInput + unmark phase;
+  let mut captured := resume;
+  let entry := (<- Some captured) + unmark source;
+  for item in [0:2] do { captured := captured + unmark flag; };
+  have last : nat := unmark target;
+  have : nat := unmark predicate;
+  return captured + entry + last + this;
+}.
+Example action_names_like_binders :
+  internal_names_action (marked 1) (marked 2) (marked 4) (marked 8) (marked 16) (marked 32) =
+  Some 74 := eq_refl.
+
+Definition internal_names_try (boundary source flag target : Marked) : nat + nat := do {
+  let mut total := unmark boundary;
+  try {
+    total := total + unmark source;
+    stop (unmark flag);
+  } catch value => { total := total + value + unmark target; };
+  return total;
+}.
+Example handler_names_like_binders :
+  internal_names_try (marked 1) (marked 2) (marked 4) (marked 8) = inr 13 := eq_refl.
 
 Print Assumptions nested_three.
