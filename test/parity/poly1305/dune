@@ -32,10 +32,14 @@
  (theories Do Stdlib))
 
 (rule
- (alias runtest)
- (deps Poly1305.vo ../../lean-toolchain)
+ (alias runtest-rocq)
+ (deps Poly1305.vo)
  (action
   (progn
    (diff poly1305-lean.inc readme-lean.inc)
-   (diff poly1305-rocq.inc readme-rocq.inc)
-   (run %{bin:lean} %{dep:Poly1305.lean}))))
+   (diff poly1305-rocq.inc readme-rocq.inc))))
+
+(rule
+ (alias runtest)
+ (deps (alias runtest-rocq) ../../lean-toolchain)
+ (action (run %{bin:lean} %{dep:Poly1305.lean})))

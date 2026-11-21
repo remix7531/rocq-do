@@ -13,7 +13,11 @@
   (with-stdout-to %{target}
    (run awk -f %{dep:../wrap-fixture.awk} %{dep:Algorithm.body} %{dep:Example.v.in}))))
 
+(alias
+ (name runtest-rocq)
+ (deps Example.vo))
+
 (rule
  (alias runtest)
- (deps Example.vo ../../lean-toolchain)
+ (deps (alias runtest-rocq) ../../lean-toolchain)
  (action (run %{bin:lean} %{dep:Example.lean})))

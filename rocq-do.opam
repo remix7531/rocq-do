@@ -15,19 +15,9 @@ depends: [
   "coq-ext-lib" {>= "0.13.2"}
   "odoc" {with-doc}
 ]
-build: [
-  ["dune" "subst"] {dev}
-  [
-    "dune"
-    "build"
-    "-p"
-    name
-    "-j"
-    jobs
-    "@install"
-    "@runtest" {with-test}
-    "@doc" {with-doc}
-  ]
-]
 dev-repo: "git+https://github.com/remix7531/rocq-do.git"
 x-maintenance-intent: ["(latest)"]
+build: [
+  ["dune" "subst"] {dev}
+  ["dune" "build" "-p" name "-j" jobs "@install" "@runtest-rocq" {with-test} "@doc" {with-doc}]
+]

@@ -2,7 +2,7 @@ SPDX-FileCopyrightText: 2026 remix7531 <remix7531@mailbox.org>
 SPDX-License-Identifier: MIT
 
   $ mkdir package consumer
-  $ cp ../../../dune-project ../../../rocq-do.opam package/
+  $ cp ../../../dune-project ../../../rocq-do.opam ../../../rocq-do.opam.template package/
   $ cp -RL ../../../theories ../../../public package/
   $ (cd package && dune build --root . @install && dune install --root . --prefix "$PWD/../prefix")
   $ cp Example.v consumer/

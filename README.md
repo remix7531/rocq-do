@@ -92,6 +92,8 @@ A statement such as `increment count;` goes in the custom entry `do_statement` a
 
 ## Build and test
 
+The full suite checks the shared bodies in both Rocq and Lean. The opam package uses `@runtest-rocq` to check the Rocq side of the same fixtures in a switch without Lean.
+
 ```sh
 nix develop -c dune build
 nix develop -c dune runtest

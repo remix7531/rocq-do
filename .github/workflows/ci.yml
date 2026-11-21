@@ -23,7 +23,7 @@ jobs:
             fi
             opam update
             opam pin remove --no-action dune
-            opam install --yes .
+            opam install --yes --with-test .
             opam exec -- sh test/consumer/check.sh "$(opam var lib)/coq/user-contrib"
           '
   nix:
