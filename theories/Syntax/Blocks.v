@@ -79,12 +79,11 @@ Local Ltac2 rec specialize_command term :=
     ActionSequencing.withBinding ActionSequencing.assignWith ActionSequencing.declareLocal
     ActionSequencing.pureInitializer ActionSequencing.bindInitializer ActionSequencing.withInitializer
     ActionSequencing.capturedInput ActionSequencing.localValue
-    ActionSequencing.pureOperand ActionSequencing.runOperand ActionSequencing.operandValue
     LocalState.read LocalState.load LocalState.store LocalState.earlierSlot LocalState.newestSlot
     FiniteIteration.loopThen FiniteIteration.forCursor
     FiniteIteration.buildList FiniteIteration.buildStepped FiniteIteration.buildInterval
     FiniteIteration.listSource FiniteIteration.rangeSource FiniteIteration.steppedSource
-    FiniteIteration.cursorBuilder BranchSelection.wholeBranch BranchSelection.namedConditionWithOperand
+    FiniteIteration.cursorBuilder BranchSelection.wholeBranch
     BranchSelection.namedConditionWithInitializer
     fst snd
   ] in $term in

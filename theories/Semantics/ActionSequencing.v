@@ -24,22 +24,6 @@ Definition withBinding {place State Value Result}
   binding rest.
 Arguments withBinding {place State Value Result} & binding rest.
 
-(* Proof-bearing statements need the operand's expression instantiated with
-   the action results, so the witness retains the expression's structure. *)
-Record OperandPlan (Result Value : Type) := {
-  OperandBindings : Type;
-  operandValue : OperandBindings -> Value;
-  runOperand : (OperandBindings -> Result) -> Result
-}.
-Arguments OperandBindings {Result Value} _.
-Arguments operandValue {Result Value} _ _.
-Arguments runOperand {Result Value} _ _.
-
-Definition pureOperand {Result Value} (value : Value) : OperandPlan Result Value :=
-  {| OperandBindings := unit;
-     operandValue := fun _ => value;
-     runOperand := fun next => next tt |}.
-
 Record Initializer (place : Place) (State Result Value : Type) := {
   LocalInput : Type;
   localValue : LocalInput -> Value;

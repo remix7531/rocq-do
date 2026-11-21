@@ -121,19 +121,6 @@ Local Fixpoint members {A} (whole remaining : list A) :
         (fun _ => members whole tail (fun y proof => included y (or_intror proof)))
   end.
 
-Definition forMembersWithOperand {place State Result A} (operand : State -> OperandPlan Result (list A))
-    (body : forall initial values x,
-      In x (operandValue (operand initial) values) -> Command Iterating State Result)
-    (rest : Command place State Result) : Command place State Result :=
-  command (fun initial target =>
-    let plan := operand initial in
-    runOperand plan (fun values =>
-      let xs := operandValue plan values in
-      let items := members xs xs (incl_refl xs) in
-      execute (forCursor items
-        (fun item => body initial values (proj1_sig item) (proj2_sig item)) rest) initial target)).
-Arguments forMembersWithOperand {place State Result A} & operand body rest.
-
 Definition forMembersWithInitializer {place State Result A} (source : Initializer place State Result (list A))
     (body : forall input x, In x (localValue source input) -> Command Iterating State Result)
     (rest : Command place State Result) : Command place State Result :=
@@ -152,10 +139,3 @@ Definition forMembersZipped {place State Result A B} (secondary : Cursor B)
     forCursor (zipCursors (members xs xs (incl_refl xs)) secondary)
       (fun pair => body input (proj1_sig (fst pair)) (proj2_sig (fst pair)) (snd pair)) rest).
 Arguments forMembersZipped {place State Result A B} & secondary source body rest.
-
-Definition forMembers {place State Result A} (values : State -> list A)
-    (body : forall initial x, In x (values initial) -> Command Iterating State Result)
-    (rest : Command place State Result) : Command place State Result :=
-  forMembersWithOperand (fun initial => pureOperand (values initial))
-    (fun initial _ => body initial) rest.
-Arguments forMembers {place State Result A} & values body rest.

@@ -86,17 +86,23 @@ Dune 3.23.1 consumers declare `(theories Do Stdlib Ltac2 ExtLib)`. With separate
 
 Use `Id.run do` for a pure declaration. Use bare `do` for an action in the surrounding monad. At type `option (option nat)`, `Id.run do { return None; }` yields `None`, and `do { return None; }` yields `Some None`. ExtLib supplies `Monad` for sequencing and `MonadExc` for catching an error of a chosen type. A `finally` clause requires `ExceptionHandling.MonadFinally`. [Monadic return tests](test/parity/monad-returns), [Exception instances](theories/Semantics/ExceptionHandling.v)
 
+Each written `(<- action)` in an eager application runs once. An implicit index that refers to the result reuses that value. A bare return on the right of a bind exits the enclosing block, so `do { let x <- return 1; return x + 3; }` gives `some 1` in Lean. Parenthesizing the operand gives it an independent return target and the result is `some 4`. On the Rocq side the corresponding results are `Some 1` and `Some 4`. [Action occurrences](test/parity/operand-occurrences/Algorithm.body), [Bind operands](test/parity/bind-return)
+
+An immutable `let` exposes its initializer during elaboration. Use `have` to introduce a local hypothesis, and `this` to refer to the most recent anonymous `have`. Mutable names belong to their source bindings and cannot be shadowed within the block. A simultaneous assignment such as `(x, y) := (y, x);` reads the tuple before either write. [Transparent let](test/parity/transparent-let/Algorithm.body), [Anonymous have](test/parity/typed-locals/AnonymousHave.body), [Tuple assignment](test/parity/mutable-patterns/ThreeAssignments.body)
+
 An instance of `MonadFinally` runs the body once and then runs cleanup once. Cleanup receives `Some value` after success and `None` after an error. A cleanup error takes precedence. If cleanup succeeds, a body error propagates and two successful results form a pair. The notation discards the cleanup result. Instances cover ExtLib identity, sum, state, and the either, state and reader transformers. A state transformer passes the updated state to cleanup after success and the entry state after a base error. When using ExtLib's state transformer, enable its monad instance with `#[local] Existing Instance Monad_stateT.`. [Transformer tests](test/parity/transformer-cleanup/Algorithm.body)
 
 A bare or patterned catch uses `ExceptionHandling.DefaultException`. The default for an either transformer is its outer exception type. State and reader transformers inherit the default from the base monad. Other monads can use an available `MonadExc` instance or declare their own default when several error types are available. A typed catch uses its annotation to select a `MonadExc` instance, including one lifted through an either transformer. Mutable names in the annotation denote their values at try entry. [Catch selection tests](test/parity/catch-selection)
 
 For indexed list writes, import `From Do Require Import ListUpdate.` in Rocq and use `open List (set)` in Lean. The shared statement is `xs := set xs i value;`. Indices start at zero. An out-of-bounds write returns the original list. [Indexed writes in both provers](test/parity/indexed-assignment/Algorithm.body)
 
-Finite range bounds and strides use Rocq `nat`, including inside a block computing on binary naturals under `N_scope`. Use an explicit conversion such as `N.to_nat` for a binary bound. Ranges exclude their upper bound. A stepped range requires a positive stride. Zipped iteration stops at the shorter collection. [Range fixtures](test/parity/stepped-range), [Effectful zip](test/parity/zip-order)
+Finite range bounds and strides use Rocq `nat`, including inside a block computing on binary naturals under `N_scope`. Use an explicit conversion such as `N.to_nat` for a binary bound. Ranges exclude their upper bound. A stepped range requires a positive stride. A zipped loop initializes the secondary collections in source order, then evaluates the primary collection. It stops at the shortest input. [Range fixtures](test/parity/stepped-range), [Effectful zip](test/parity/zip-order)
 
 For recursion on tree height, the shared body can test `height = 0` and visit both children at `height - 1`. Rocq uses a `Decidable` instance for the named condition, a `Program Fixpoint` with measure `N.to_nat height`, and a local `descend` notation carrying the decrease proof. Lean supplies its own `descend` macro, `termination_by height` and `decreasing_by all_goals omega`. [Shared traversal](test/parity/tree-recursion/Algorithm.body), [Rocq declaration](test/parity/tree-recursion/Example.v.in), [Lean declaration](test/parity/tree-recursion/Example.lean.in)
 
 The executable definitions live under `Do.Semantics`. For a range loop whose body always falls through, `FiniteIteration.countFrom_fold` gives an equation with `List.fold_left`. In `ExceptionHandling`, `cleanup_before_loop_exit` and `cleanup_after_return` describe protected exits for the sum monad. The equation `finalize_eitherT_state` describes the finalizer argument, final state and error precedence for arbitrary actions. The sum fixture proves its specification and checks its kernel assumptions. Rocq extraction accepts the resulting Gallina definitions. [Sum proof](test/parity/sum/Example.v.in) [Cleanup equations](theories/Semantics/ExceptionHandling.v)
+
+Run `dune build @test/extraction/runtest-rocq` in the development shell to extract the list sum, `readLE` and Poly1305, compile the OCaml output and run the reference vectors. [Extraction declarations](test/extraction/Export.v), [Executable checks](test/extraction/check_extraction.ml)
 
 ## Extending the notation in Rocq
 
@@ -106,7 +112,14 @@ For a new statement, also import `From Do.Syntax Require Import Blocks Statement
 
 ## Limitations
 
-- Shared blocks require braces and semicolons. Keep a valued return and the start of its operand on one line. Lean parses a standalone `return` followed by a line break as a unit return.
+- Shared blocks require braces and semicolons. With Lean 4.35.0, keep a valued return and the start of its operand on one line. In the following block Lean returns unit and skips `tick`. Rocq treats the indented expression as the return operand and runs `tick`.
+
+  ```
+  do {
+    return
+      (<- tick);
+  }
+  ```
 - After a pattern fallback, start the next statement on a fresh line aligned with the original binding. In `let (some _) := input | return done; tick;`, Lean treats `tick` as part of the fallback. Rocq treats it as the continuation.
 - Iteration must be finite. Open-ended ranges, `while` and `repeat` are unsupported.
 - Write the bind arrow as ASCII `<-`. The Lean arrow `←` is a lexer error in Rocq.
