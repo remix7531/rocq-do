@@ -16,11 +16,13 @@ def tagBytes (value : Nat) : Bytes :=
   (List.range 16).map (fun index => (value >>> (8 * index)).toUInt8)
 
 @README_BEGIN@
-def readLE (data : Bytes) (padded : Bool) : Nat := Id.run do {
+def readLE (data : Bytes) (padded : Bool) : Nat
+:= Id.run do {
 @READ_LE@
 }
 
-def poly1305 (key : Key) (msg : Bytes) : Bytes := Id.run do {
+def poly1305 (key : Key) (msg : Bytes) : Bytes
+:= Id.run do {
 @POLY1305@
 }
 @README_END@

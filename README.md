@@ -17,7 +17,8 @@ Poly1305 authenticates a message in blocks of up to 16 bytes. `readLE` decodes e
 **Lean**
 
 ```lean4
-def readLE (data : Bytes) (padded : Bool) : Nat := Id.run do {
+def readLE (data : Bytes) (padded : Bool) : Nat
+:= Id.run do {
   let mut value := 0;
   let mut place := 1;
   for i in [0:byteCount data] do {
@@ -27,7 +28,8 @@ def readLE (data : Bytes) (padded : Bool) : Nat := Id.run do {
   return if padded then value + place else value;
 }
 
-def poly1305 (key : Key) (msg : Bytes) : Bytes := Id.run do {
+def poly1305 (key : Key) (msg : Bytes) : Bytes
+:= Id.run do {
   let raw := keyBytes key;
   let r := clamp (readLE (take 16 raw) false);
   let s := readLE (drop 16 raw) false;
@@ -47,7 +49,8 @@ def poly1305 (key : Key) (msg : Bytes) : Bytes := Id.run do {
 **Rocq**
 
 ```coq
-Definition readLE (data : Bytes) (padded : bool) : N := Id.run do {
+Definition readLE (data : Bytes) (padded : bool) : N
+:= Id.run do {
   let mut value := 0;
   let mut place := 1;
   for i in [0:byteCount data] do {
@@ -57,7 +60,8 @@ Definition readLE (data : Bytes) (padded : bool) : N := Id.run do {
   return if padded then value + place else value;
 }.
 
-Definition poly1305 (key : Key) (msg : Bytes) : Bytes := Id.run do {
+Definition poly1305 (key : Key) (msg : Bytes) : Bytes
+:= Id.run do {
   let raw := keyBytes key;
   let r := clamp (readLE (take 16 raw) false);
   let s := readLE (drop 16 raw) false;
